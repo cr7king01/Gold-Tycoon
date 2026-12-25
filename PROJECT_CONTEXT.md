@@ -121,6 +121,20 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 - Das Spiel bleibt bis zur Lobby nicht öffentlich.
 - Werkzeuge: Rojo, Lune, luau-lsp. Öffentliches GitHub-Repository cr7king01/Gold-Tycoon, keine Geheimnisse einchecken.
 
+## Plan Lobby (Version 2, noch nicht freigegeben, nichts gebaut)
+
+- Zwei Places in einem Spiel: Start-Place wird Lobby, neuer Place "Welt" (max. 4 Spieler) bekommt den heutigen Code. DataStores gelten je Spiel, Spielstände bleiben erhalten.
+- Je Sitzung ein reservierter Server: GUID in `TeleportOptions.ReservedServerId`, dann `TeleportAsync`. `ReserveServerAsync` ist laut Doku veraltet.
+- Verzeichnis im MemoryStore (Hash Map, kurze Ablaufzeit): Besitzer -> Server-ID, Spielerzahl, offen/geschlossen; Server-ID -> Besitzer. Der Weltserver meldet sich regelmäßig.
+- Der Weltserver liest den Besitzer aus dem Verzeichnis über `game.PrivateServerId`, nicht aus Teleportdaten, weil diese über den Client laufen.
+- Die Weltsperre im DataStore bleibt die letzte Absicherung.
+- Sitzungsende: zurück in die Lobby teleportieren statt `Kick`. `Kick` bleibt als Ausweg, wenn der Teleport scheitert.
+- Einladung: `PromptGameInvite` mit Besitzer-ID als LaunchData; Eingeladene landen in der Lobby und werden von dort weitergeleitet.
+- Zugriff im Creator Dashboard: "Secure within universe only", damit niemand die Lobby umgeht.
+- Studio: `TeleportAsync` ist im Modus Test prüfbar, `PrivateServerId` ist dort aber immer leer. Nur in Studio wird der Besitzer deshalb aus Teleportdaten gelesen.
+- Etappen: L1 Logik und Tests, L2 Weltserver, L3 Lobby, L4 Einladungen und Test mit zwei Konten.
+- Offen: Schonfrist bei Verbindungsabbruch des Besitzers, wer beitreten darf, Aussehen der Lobby.
+
 ## Nächster Schritt
 
-Umfang von Version 2 mit dem Nutzer festlegen. Empfehlung: zuerst Lobby mit reservierten Servern je Welt, weil sie Voraussetzung für eine Veröffentlichung ist.
+Offene Fragen zur Lobby klären und Plan freigeben lassen, danach L1.
