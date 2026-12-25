@@ -1,6 +1,7 @@
 --!strict
 -- Startreihenfolge und Servertick.
 
+local ExitService = require(script.Parent.ExitService)
 local FieldService = require(script.Parent.FieldService)
 local Interaction = require(script.Parent.Interaction)
 local MapBuilder = require(script.Parent.MapBuilder)
@@ -17,6 +18,7 @@ Interaction.start()
 FieldService.start(map.fields)
 StationService.start(map)
 PurchaseService.start()
+ExitService.start()
 SessionService.start()
 
 -- Fester Takt: Verspätet sich ein Tick, werden die fehlenden nachgeholt.

@@ -110,6 +110,20 @@ saveLabel.BackgroundColor3 = Color3.fromRGB(130, 40, 30)
 saveLabel.BackgroundTransparency = 0.1
 saveLabel.Visible = false
 
+-- Nur für den Besitzer, unter dem Knopf des Kaufmenüs
+local closedButton = Instance.new("TextButton")
+closedButton.Name = "WorldClosed"
+closedButton.Position = UDim2.new(0, 12, 0.4, 142)
+closedButton.Size = UDim2.fromOffset(270, 34)
+closedButton.BackgroundColor3 = Color3.fromRGB(95, 90, 85)
+closedButton.BorderSizePixel = 0
+closedButton.Font = Enum.Font.GothamBold
+closedButton.TextSize = 14
+closedButton.TextColor3 = NORMAL_COLOR
+closedButton.Visible = false
+closedButton.Parent = gui
+
+local isWorldClosed = false
 local hasState = false
 local noticeCount = 0
 
@@ -131,6 +145,24 @@ local function showNotice(text: string, seconds: number)
 	end)
 end
 
+-- Probleme beim Speichern gehen vor, danach die Schonfrist.
+local function showBanner(state: Types.ClientState)
+	local seconds = state.ownerReturnSeconds
+	if state.saveStatus ~= "ok" then
+		saveLabel.Text = SAVE_TEXTS[state.saveStatus]
+		saveLabel.Visible = true
+	elseif seconds then
+		saveLabel.Text = string.format(
+			"Der Besitzer ist weg. Kommt er nicht zurück, endet die Sitzung in %d:%02d.",
+			seconds // 60,
+			seconds % 60
+		)
+		saveLabel.Visible = true
+	else
+		saveLabel.Visible = false
+	end
+end
+
 function Hud.show(state: Types.ClientState)
 	moneyValue.Text = Format.integer(state.money)
 	goldValue.Text = Format.integer(state.gold)
@@ -138,8 +170,10 @@ function Hud.show(state: Types.ClientState)
 	showFillState(sieveValue, state.sieveBuffer, state.sieveCapacity)
 	showFillState(inventoryValue, state.sand, state.inventoryCapacity)
 	bottleneckValue.Text = BOTTLENECK_TEXTS[state.bottleneck]
-	saveLabel.Text = SAVE_TEXTS[state.saveStatus]
-	saveLabel.Visible = state.saveStatus ~= "ok"
+	showBanner(state)
+	closedButton.Visible = state.canCloseWorld
+	closedButton.Text = if state.isWorldClosed then "Welt: geschlossen" else "Welt: offen für Freunde"
+	isWorldClosed = state.isWorldClosed
 
 	if not hasState then
 		hasState = true
@@ -155,7 +189,10 @@ function Hud.notify(notice: Types.NoticeId, amount: number?)
 	showNotice(if amount then string.format(text, Format.integer(amount)) else text, NOTICE_SECONDS)
 end
 
-function Hud.start()
+function Hud.start(onSetClosed: (value: boolean) -> ())
+	closedButton.Activated:Connect(function()
+		onSetClosed(not isWorldClosed)
+	end)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 

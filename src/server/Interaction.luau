@@ -11,7 +11,7 @@ local World = require(ReplicatedStorage.Shared.Config.World)
 
 local Interaction = {}
 
-export type Kind = "collect" | "deposit" | "sell" | "purchase"
+export type Kind = "collect" | "deposit" | "sell" | "purchase" | "setClosed"
 
 local lastUse: { [Player]: { [Kind]: number } } = {}
 

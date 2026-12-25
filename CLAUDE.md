@@ -26,7 +26,7 @@
 - Gemeinsam: Geld, Gold, Anlagen, Maschinen, Anlagen-Upgrades, Weltfortschritt.
 - Persönlich: Inventar, Werkzeug-Upgrades, später Skillpunkte.
 - Maschinenleistung unabhängig von der Spielerzahl. Alles solo erreichbar.
-- V1: max. 4 Spieler. Welt gehört dem ersten Spieler; geht er, speichern und Sitzung für alle mit Hinweis beenden.
+- V1: max. 4 Spieler. Auf reservierten Servern gehört die Welt dem im Verzeichnis eingetragenen Besitzer, sonst dem ersten Spieler. Fehlt er, läuft sie mit Gästen 3 Minuten weiter, dann speichern und Sitzung für alle mit Hinweis beenden.
 
 ## Nicht in V1 (aber nicht verbauen)
 Förderbänder, Strom, Hochofen, Sektoren, dynamischer Markt, Skilltree, Wetter, Sammlerstücke, Mitarbeiter, Drohnen, Banane, Monetarisierung, Lobby.

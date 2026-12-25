@@ -6,7 +6,9 @@ Incremental-/Tycoon-Spiel für Roblox, solo oder im Koop bis 4 Spieler. Ein Astr
 
 Version 1 ist fertig (M0 bis M6), auch mit zwei echten Konten getestet. Bis es eine Lobby gibt, nicht öffentlich freigeben: Fremde würden sonst in deiner Welt landen. Spielbar: Sand sammeln, in die Siebanlage füllen, Gold verkaufen (Taste E), im Menü "Upgrades" vier Upgrades und die Sammelmaschine kaufen. Der Spielstand wird automatisch gespeichert, Maschine und Sieb arbeiten offline bis zu 8 Stunden mit 20 % Leistung weiter.
 
-Version 2 (Lobby) ist in Arbeit: L1 (Logik und Tests) ist fertig, im Spiel ändert sich dadurch noch nichts.
+Version 2 (Lobby) ist in Arbeit: L1 (Logik) und L2 (Weltserver) sind fertig. Neu im Spiel: Geht der Besitzer, können Gäste noch 3 Minuten weiterspielen, danach endet die Sitzung. Die Rückkehr in die Lobby und der Knopf "Welt offen/geschlossen" werden erst mit L3 sichtbar.
+
+Die IDs der beiden Places stehen in `src/shared/Config/Places.luau`. Solange dort 0 steht, werden Spieler am Sitzungsende wie bisher mit Hinweis getrennt.
 
 ## Einrichtung unter Windows
 
@@ -98,6 +100,10 @@ Speichern, Laden und Sitzungsende:
 ```powershell
 lune run tests/session
 ```
+Weltserver, Schonfrist und Rückkehr in die Lobby:
+```powershell
+lune run tests/world
+```
 Zwei Spieler spielen zufällig, eine Buchführung prüft Sand, Gold und Geld:
 ```powershell
 lune run tests/coop
@@ -108,7 +114,7 @@ lune run tests/simulate
 ```
 Aussehen, Bedienung und echtes Netzwerk deckt das nicht ab, das muss in Studio getestet werden.
 
-Alle fünf enden mit Fehlercode 1, wenn etwas nicht stimmt.
+Alle sechs enden mit Fehlercode 1, wenn etwas nicht stimmt.
 
 Typprüfung (einmalig vorher `lune setup` ausführen):
 ```powershell

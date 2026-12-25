@@ -29,6 +29,9 @@ function StateSync.toPlayer(player: Player)
 		bottleneck = WorldState.getBottleneck(),
 		offers = Upgrades.getOffers(world, data),
 		saveStatus = SessionService.getSaveStatus(player),
+		ownerReturnSeconds = SessionService.getOwnerReturnSeconds(),
+		canCloseWorld = SessionService.canCloseWorld(player),
+		isWorldClosed = SessionService.isWorldClosed(),
 		offlineGold = SessionService.getOfflineGold(player),
 	}
 	ReplicatedStorage.Remotes.StateSync:FireClient(player, clientState)

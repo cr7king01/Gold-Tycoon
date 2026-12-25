@@ -8,7 +8,8 @@
         "$className": "Folder",
         "StateSync": { "$className": "RemoteEvent" },
         "Notify": { "$className": "RemoteEvent" },
-        "RequestPurchase": { "$className": "RemoteEvent" }
+        "RequestPurchase": { "$className": "RemoteEvent" },
+        "RequestSetClosed": { "$className": "RemoteEvent" }
       }
     },
     "ServerScriptService": {

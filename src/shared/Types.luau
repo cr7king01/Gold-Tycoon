@@ -58,6 +58,9 @@ export type ClientState = {
 	bottleneck: Bottleneck,
 	offers: { Offer },
 	saveStatus: SaveStatus,
+	ownerReturnSeconds: number?, -- Restzeit der Schonfrist, nil: Besitzer ist da
+	canCloseWorld: boolean, -- Besitzer auf einem reservierten Server
+	isWorldClosed: boolean,
 	offlineGold: number, -- Ertrag seit dem letzten Besuch, nur beim Besitzer über 0
 }
 

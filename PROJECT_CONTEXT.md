@@ -1,6 +1,6 @@
 # Projektkontext
 
-Stand: Version 1 fertig (M0 bis M6), vom Nutzer in Studio und mit zwei echten Konten bestätigt. Version 2 (Lobby): L1 fertig, noch nicht ans Spiel angeschlossen.
+Stand: Version 1 fertig (M0 bis M6), vom Nutzer in Studio und mit zwei echten Konten bestätigt. Version 2 (Lobby): L1 und L2 fertig, automatisch getestet, L2 vom Nutzer in Studio noch nicht bestätigt.
 
 ## Geplante Struktur
 
@@ -22,13 +22,16 @@ src/shared             -> ReplicatedStorage.Shared
   Logic/State          Anfangszustand
   Logic/Offline        Offline-Ertrag, max. 8 h
   Config/Lobby         Regeln für Lobby und Weltserver (V2)
-  Logic/Directory      Verzeichnis der Welten, Beitrittsregeln (V2, ungenutzt bis L2)
-  Logic/OwnerGrace     Schonfrist ohne Besitzer (V2, ungenutzt bis L2)
+  Config/Places        IDs der Places, 0 = noch nicht angelegt
+  Logic/Directory      Verzeichnis der Welten, Beitrittsregeln (V2)
+  Logic/OwnerGrace     Schonfrist ohne Besitzer (V2)
   Logic/SaveSchema     Prüfung, Migrationen, Sperre (reine Funktionen für UpdateAsync)
 src/server             -> ServerScriptService.Server
   Main.server          Startreihenfolge und Tick
   MapBuilder           baut die Karte aus Parts
   SessionService       Weltbesitzer, Laden, automatisches Speichern, Sitzungsende
+  DirectoryService     Weltserver <-> Verzeichnis im MemoryStore, nur auf reservierten Servern aktiv
+  ExitService          Rückkehr in die Lobby, sonst Trennung mit Hinweis
   WorldState           einziger Besitzer der gemeinsamen Daten
   StateSync            schickt den Anzeige-Zustand an die Clients
   Interaction          prüft jede Taste: Figur, Reichweite, Abklingzeit
@@ -39,7 +42,7 @@ src/server             -> ServerScriptService.Server
   SaveService          DataStore, Sperre, Wiederholung
 src/client             -> StarterPlayerScripts.Client
   Main.client, Hud, Shop
-tests                  Lune: run (Logik), server (Server und Client mit Attrappe aus mock), session (Speichern), coop (Zufallstest mit Buchführung), simulate (Balancing)
+tests                  Lune: run (Logik), server (Server und Client mit Attrappe aus mock), session (Speichern), world (Weltserver und Schonfrist), coop (Zufallstest mit Buchführung), simulate (Balancing)
 ```
 
 Server-Module werden bei wachsendem Umfang ergänzt; neue Anlagen kommen als weitere Schritte in `Production`.
@@ -60,6 +63,7 @@ Remotes sind in `default.project.json` angelegt. Gekauft werden kann von überal
 | ProximityPrompt Sieb | Spieler -> Server | keiner | Distanz, Abklingzeit, Sand vorhanden, Platz im Puffer |
 | ProximityPrompt Verkauf | Spieler -> Server | keiner | Distanz, Abklingzeit, Gold vorhanden |
 | RequestPurchase | Client -> Server | itemId | Typ, bekannte ID, Abklingzeit, Maximalstufe, Kosten |
+| RequestSetClosed | Client -> Server | true/false | Typ, nur Besitzer, reservierter Server, Abklingzeit |
 | StateSync | Server -> Client | Welt, eigene Daten, Angebote mit Preisen | - |
 | Notify | Server -> Client | Hinweis-ID, optional Betrag | - |
 
@@ -134,12 +138,15 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 - Sitzungsende: zurück in die Lobby teleportieren statt `Kick`. `Kick` bleibt als Ausweg, wenn der Teleport scheitert.
 - Einladung: `PromptGameInvite` mit Besitzer-ID als LaunchData; Eingeladene landen in der Lobby und werden von dort weitergeleitet.
 - Zugriff im Creator Dashboard: "Secure within universe only", damit niemand die Lobby umgeht.
-- Studio: `TeleportAsync` ist im Modus Test prüfbar, `PrivateServerId` ist dort aber immer leer. Nur in Studio wird der Besitzer deshalb aus Teleportdaten gelesen.
+- Studio: `TeleportAsync` ist im Modus Test prüfbar, `PrivateServerId` ist dort aber immer leer. Nur in Studio soll der Besitzer deshalb aus Teleportdaten gelesen werden (kommt mit L3, bis dahin ist es der erste Spieler).
 - Etappen: L1 Logik und Tests, L2 Weltserver, L3 Lobby, L4 Einladungen und Test mit zwei Konten.
 - Entschieden: 3 Minuten Schonfrist, wenn der Besitzer fehlt und noch Gäste da sind. Beitreten dürfen nur Roblox-Freunde des Besitzers, dazu ein Schalter "Welt geschlossen". Lobby ist eine kleine Plattform mit Menü.
 - Eintrag je Besitzer: `{ serverId, phase, playerCount, isClosed, updatedAt }`. Phasen: starting, running, ending. Nur running nimmt Gäste an.
 - Beim `claim` muss die Zuordnung Server -> Besitzer mit erneuert werden, sonst findet ein neu gestarteter Server mit gleicher ID seinen Besitzer nicht.
+- MemoryStore: Hash Map `Worlds` (Schlüssel UserId des Besitzers -> Eintrag) und `Servers` (Server-ID -> UserId). Beide schreibt beim `claim` die Lobby, der Weltserver aktualisiert nur `Worlds`.
+- Der Platz des Besitzers zählt immer als belegt. Meldung alle 20 s und bei Änderungen, höchstens 1x/s.
+- Fällt das Verzeichnis aus, läuft die Sitzung weiter, nur Beitritte gehen nicht. Ist der Besitzer beim Start nicht zu finden, wird nichts geladen und alle gehen zurück.
 
 ## Nächster Schritt
 
-Der Nutzer legt den Place "Welt" an und nennt beide Place-IDs. Danach L2: Weltserver.
+Der Nutzer testet L2 in Studio, legt den Place "Welt" an und nennt beide Place-IDs. Danach L3: Lobby.

@@ -1,11 +1,17 @@
 --!strict
 -- Ablauf einer Sitzung: Besitzer, Laden, automatisches Speichern, Verlassen, Ende.
--- Die Welt gehört dem ersten Spieler. Geht er, wird gespeichert und die Sitzung für alle beendet.
+-- Besitzer ist auf einem reservierten Server, wer im Verzeichnis steht, sonst der erste Spieler.
+-- Fehlt er, läuft die Welt für verbliebene Gäste noch eine Schonfrist weiter und endet dann für alle.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local DirectoryService = require(script.Parent.DirectoryService)
+local ExitService = require(script.Parent.ExitService)
+local Interaction = require(script.Parent.Interaction)
+local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local Offline = require(ReplicatedStorage.Shared.Logic.Offline)
+local OwnerGrace = require(ReplicatedStorage.Shared.Logic.OwnerGrace)
 local PlayerState = require(script.Parent.PlayerState)
 local SaveConfig = require(ReplicatedStorage.Shared.Config.Save)
 local SaveService = require(script.Parent.SaveService)
@@ -21,13 +27,16 @@ type Session = {
 }
 
 local OWNER_LEFT = "Der Besitzer der Welt hat das Spiel verlassen, die Sitzung ist beendet."
+local OWNER_UNKNOWN = "Diese Welt konnte nicht zugeordnet werden. Bitte versuche es noch einmal."
 local ALREADY_ENDED = "Diese Sitzung wurde gerade beendet. Bitte tritt neu bei."
 local LOCK_LOST = "Dein Spielstand wurde auf einem anderen Server geöffnet. Bitte tritt neu bei."
 local SAVED = " Der Fortschritt wurde gespeichert."
 local NOT_SAVED = " Der letzte Fortschritt konnte nicht gespeichert werden."
 
 local sessions: { [Player]: Session } = {}
-local owner: Player? = nil
+local ownerId: number? = nil
+local ownerLeftAt: number? = nil -- os.clock, seit wann der Besitzer fehlt
+local hasStarted = false
 local worldRecord: SaveService.Record? = nil
 local worldError: SaveService.LoadError? = nil
 local isWorldLoaded = false
@@ -36,6 +45,8 @@ local hasEnded = false
 local offlineGold = 0
 local pending = 0 -- laufende Lade- und Speichervorgänge, auf die das Ende warten muss
 local wantsEarlySave = false
+local wantsPublish = false
+local isWorldClosed = false
 
 local function loadWorld(userId: number)
 	pending += 1
@@ -94,7 +105,8 @@ local function closePlayer(player: Player): boolean
 end
 
 -- Speichert alles, löst die Sperren und schickt alle verbliebenen Spieler mit Hinweis weg.
-local function endSession(reason: string)
+-- isShutdown: Der Server schließt, für einen Teleport ist keine Zeit mehr.
+local function endSession(reason: string, isShutdown: boolean?)
 	if isClosing then
 		-- Läuft schon, etwa wenn der Server direkt nach dem Besitzer schließt.
 		while not hasEnded do
@@ -105,6 +117,16 @@ local function endSession(reason: string)
 	isClosing = true
 	WorldState.stop()
 
+	-- Zuerst austragen: Ab jetzt schickt die Lobby niemanden mehr hierher.
+	local endingOwner = ownerId
+	if endingOwner then
+		pending += 1
+		task.spawn(function()
+			DirectoryService.finish(endingOwner)
+			pending -= 1
+		end)
+	end
+
 	local allSaved = true
 	for player in table.clone(sessions) do
 		task.spawn(function()
@@ -112,7 +134,7 @@ local function endSession(reason: string)
 		end)
 	end
 	-- Lädt die Welt noch, entsteht worldRecord erst danach.
-	while not isWorldLoaded and owner ~= nil do
+	while hasStarted and not isWorldLoaded do
 		task.wait(0.1)
 	end
 	local record = worldRecord
@@ -129,7 +151,64 @@ local function endSession(reason: string)
 	local wasSaving = record ~= nil
 	local message = reason .. (if not wasSaving then "" elseif allSaved then SAVED else NOT_SAVED)
 	for _, player in Players:GetPlayers() do
-		player:Kick(message)
+		if isShutdown then
+			player:Kick(message)
+		else
+			ExitService.send(player, message)
+		end
+	end
+end
+
+local function countGuests(): (number, boolean)
+	local guests, isOwnerPresent = 0, false
+	for player in sessions do
+		if player.UserId == ownerId then
+			isOwnerPresent = true
+		else
+			guests += 1
+		end
+	end
+	return guests, isOwnerPresent
+end
+
+-- Beendet die Sitzung, wenn der Besitzer zu lange fehlt oder niemand mehr da ist.
+local function checkOwner()
+	if isClosing or ownerId == nil then
+		return
+	end
+	local guests, isOwnerPresent = countGuests()
+	if isOwnerPresent then
+		ownerLeftAt = nil
+		return
+	end
+	if ownerLeftAt == nil then
+		ownerLeftAt = os.clock()
+		offlineGold = 0 -- Der Hinweis gilt nur für den ersten Beitritt
+	end
+	if OwnerGrace.getRemaining(ownerLeftAt, guests, os.clock()) == 0 then
+		endSession(OWNER_LEFT)
+	end
+end
+
+-- Meldet den Stand ans Verzeichnis. Der Platz des Besitzers zählt immer mit, damit er zurückkommen kann.
+local function publish()
+	local currentOwner = ownerId
+	if currentOwner and isWorldLoaded and not isClosing then
+		DirectoryService.publish(currentOwner, countGuests() + 1, isWorldClosed)
+	end
+end
+
+local function startWorld(firstPlayer: Player)
+	pending += 1
+	ownerId = if DirectoryService.isActive() then DirectoryService.findOwner() else firstPlayer.UserId
+	pending -= 1
+	if ownerId then
+		loadWorld(ownerId)
+		wantsPublish = true
+		checkOwner()
+	else
+		isWorldLoaded = true
+		endSession(OWNER_UNKNOWN)
 	end
 end
 
@@ -138,14 +217,15 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	if isClosing then
-		player:Kick(ALREADY_ENDED)
+		ExitService.send(player, ALREADY_ENDED)
 		return
 	end
 	local session: Session = { record = nil, loadError = nil }
 	sessions[player] = session
-	if owner == nil then
-		owner = player
-		loadWorld(player.UserId)
+	wantsPublish = true
+	if not hasStarted then
+		hasStarted = true
+		startWorld(player)
 	end
 	while not isWorldLoaded do
 		task.wait(0.1)
@@ -156,11 +236,13 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
-	if player == owner then
-		endSession(OWNER_LEFT)
-	else
-		closePlayer(player)
+	if sessions[player] == nil then
+		return
 	end
+	task.spawn(closePlayer, player)
+	wantsEarlySave = true
+	wantsPublish = true
+	checkOwner()
 end
 
 local function autosave()
@@ -181,8 +263,11 @@ local function autosave()
 			task.spawn(function()
 				local result = SaveService.save(playerRecord, data, false)
 				if result == "lockLost" and sessions[player] == session then
+					-- Bis zum Teleport darf er nichts mehr tun, denn gespeichert würde es nicht.
 					session.record = nil
-					player:Kick(LOCK_LOST)
+					closePlayer(player)
+					wantsPublish = true
+					ExitService.send(player, LOCK_LOST)
 				end
 			end)
 		end
@@ -205,10 +290,33 @@ function SessionService.getSaveStatus(player: Player): Types.SaveStatus
 end
 
 function SessionService.getOfflineGold(player: Player): number
-	return if player == owner then offlineGold else 0
+	return if player.UserId == ownerId then offlineGold else 0
+end
+
+function SessionService.getOwnerReturnSeconds(): number?
+	return OwnerGrace.getRemaining(ownerLeftAt, countGuests(), os.clock())
+end
+
+function SessionService.canCloseWorld(player: Player): boolean
+	return DirectoryService.isActive() and player.UserId == ownerId
+end
+
+function SessionService.isWorldClosed(): boolean
+	return isWorldClosed
+end
+
+local function onSetClosed(player: Player, value: unknown)
+	if typeof(value) ~= "boolean" or not SessionService.canCloseWorld(player) then
+		return
+	end
+	if Interaction.tryUse(player, "setClosed", Lobby.closedCooldown) then
+		isWorldClosed = value
+		wantsPublish = true
+	end
 end
 
 function SessionService.start()
+	ReplicatedStorage.Remotes.RequestSetClosed.OnServerEvent:Connect(onSetClosed)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	-- Spieler, die vor dem Verbinden schon da waren
@@ -217,13 +325,21 @@ function SessionService.start()
 	end
 
 	game:BindToClose(function()
-		endSession("Der Server wird beendet.")
+		endSession("Der Server wird beendet.", true)
 	end)
 
 	task.spawn(function()
-		local lastSave = os.clock()
+		local lastSave, lastPublish = os.clock(), os.clock()
 		while not isClosing do
 			task.wait(1)
+			checkOwner()
+			if wantsPublish and not isWorldLoaded then
+				lastPublish = os.clock() -- erst melden, wenn die Welt bereit ist
+			elseif wantsPublish or os.clock() - lastPublish >= Lobby.heartbeatInterval then
+				lastPublish = os.clock()
+				wantsPublish = false
+				task.spawn(publish)
+			end
 			local elapsed = os.clock() - lastSave
 			local isDue = elapsed >= SaveConfig.autosaveInterval
 				or (wantsEarlySave and elapsed >= SaveConfig.minSaveInterval)

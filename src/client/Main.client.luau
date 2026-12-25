@@ -7,9 +7,12 @@ local Shop = require(script.Parent:WaitForChild("Shop"))
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local stateSync = remotes:WaitForChild("StateSync") :: RemoteEvent
 local notify = remotes:WaitForChild("Notify") :: RemoteEvent
+local requestSetClosed = remotes:WaitForChild("RequestSetClosed") :: RemoteEvent
 local requestPurchase = remotes:WaitForChild("RequestPurchase") :: RemoteEvent
 
-Hud.start()
+Hud.start(function(value: boolean)
+	requestSetClosed:FireServer(value)
+end)
 Shop.start(function(itemId: string)
 	requestPurchase:FireServer(itemId)
 end)

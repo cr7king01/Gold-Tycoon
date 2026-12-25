@@ -82,8 +82,13 @@ server = startServer(a, b)
 worldOf(server).money = 42
 dataOf(server, b).sand = 9
 server.leave(a)
-check("Gast kann sofort nichts mehr tun", dataOf(server, b), nil)
 mock.advance(1)
+check("Besitzer gespeichert und entsperrt", savedPlayer(a).lock, nil)
+check("Gast spielt in der Schonfrist weiter", dataOf(server, b).sand, 9)
+mock.advance(175)
+check("kurz vor Ablauf noch offen", b.kickMessage, nil)
+mock.advance(6)
+check("danach kann der Gast nichts mehr tun", dataOf(server, b), nil)
 check("Hinweis an Gast", b.kickMessage, "Der Besitzer der Welt hat das Spiel verlassen, die Sitzung ist beendet. Der Fortschritt wurde gespeichert.")
 check("beides gespeichert", `{savedWorld(a).data.money},{savedPlayer(b).data.sand}`, "42,9")
 check("Sperren gelöst", `{savedWorld(a).lock},{savedPlayer(a).lock},{savedPlayer(b).lock}`, "nil,nil,nil")
@@ -319,9 +324,10 @@ check("behält seine Sperre", `{statusOf(server, b)},{b.kickMessage}`, "ok,nil")
 reset("Antwort beim letzten Speichern geht verloren")
 server = startServer(a, b)
 worldOf(server).money = 5
-mock.dataStore.failAfterWrite = 3
 server.leave(a)
-mock.advance(10)
+mock.advance(177)
+mock.dataStore.failAfterWrite = 2
+mock.advance(15)
 check("Hinweis stimmt", string.find(b.kickMessage, "wurde gespeichert", 1, true) ~= nil, true)
 check("Stand", `{savedWorld(a).data.money},{savedWorld(a).lock}`, "5,nil")
 

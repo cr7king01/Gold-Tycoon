@@ -13,4 +13,15 @@ return {
 	entryLifetime = 90,
 	-- Zuordnung Server -> Besitzer. Wird nur beim Start des Weltservers gelesen.
 	serverLifetime = 600,
+
+	-- Namen der Hash Maps im MemoryStore
+	worldMapName = "Worlds",
+	serverMapName = "Servers",
+	lookupDelays = { 1, 2, 4 },
+
+	teleportAttempts = 3,
+	teleportRetryDelay = 2,
+	-- Ist ein Spieler danach noch da, wird er mit Hinweis getrennt.
+	teleportTimeout = 25,
+	closedCooldown = 1,
 }

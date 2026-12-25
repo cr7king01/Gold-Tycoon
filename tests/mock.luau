@@ -173,6 +173,34 @@ function mock.write(store, key, value)
 	mock.stores[store][tostring(key)] = serde.encode("json", value)
 end
 
+-- MemoryStore, ebenfalls von allen Servern geteilt
+mock.memory = { maps = {}, fail = false }
+local function createHashMap(name)
+	mock.memory.maps[name] = mock.memory.maps[name] or {}
+	local values = mock.memory.maps[name]
+	local function get(key)
+		local item = values[key]
+		return if item and item.expiresAt > mock.now then serde.decode("json", item.value) else nil
+	end
+	return {
+		GetAsync = function(_, key)
+			assert(not mock.memory.fail, "MemoryStore ausgefallen")
+			return get(key)
+		end,
+		UpdateAsync = function(_, key, transform, expiration)
+			assert(not mock.memory.fail, "MemoryStore ausgefallen")
+			local new = transform(get(key))
+			if new ~= nil then
+				values[key] = { value = serde.encode("json", new), expiresAt = mock.now + expiration }
+			end
+		end,
+	}
+end
+mock.getHashMap = createHashMap
+
+-- failCalls: so viele Aufrufe werfen Fehler; failInit: so viele Teleports brechen danach ab; stuck: niemand kommt an
+mock.teleport = { failCalls = 0, failInit = 0, stuck = false, log = {} }
+
 local guidCount = 0
 
 -- Eigene Modulinstanzen und Objekte für einen Server oder einen Client
@@ -205,6 +233,32 @@ local function createRealm(server, player)
 				return `guid-{guidCount}`
 			end,
 		},
+		MemoryStoreService = {
+			GetHashMap = function(_, name)
+				return createHashMap(name)
+			end,
+		},
+		TeleportService = {
+			TeleportInitFailed = server.teleportInitFailed,
+			TeleportAsync = function(_, placeId, players, options)
+				local control = mock.teleport
+				if control.failCalls > 0 then
+					control.failCalls -= 1
+					error("Teleport nicht möglich", 0)
+				end
+				for _, target in players do
+					table.insert(control.log, { placeId = placeId, player = target, data = options.data })
+					if control.failInit > 0 then
+						control.failInit -= 1
+						schedule(mock.now + 0.5, coroutine.create(function()
+							server.teleportInitFailed:Fire(target, { Name = "Failure" }, "Attrappe")
+						end))
+					elseif not control.stuck then
+						schedule(mock.now + 1, coroutine.create(server.leave), target)
+					end
+				end
+			end,
+		},
 		DataStoreService = {
 			GetDataStore = function(_, name)
 				assert(mock.dataStore.isPublished, "You must publish this place to the web to access DataStore.")
@@ -218,6 +272,8 @@ local function createRealm(server, player)
 		if loaded[path] == nil then
 			local environment = {
 				game = {
+					PrivateServerId = server.privateServerId,
+					PrivateServerOwnerId = 0,
 					GetService = function(_, name)
 						return assert(services[name], name)
 					end,
@@ -228,6 +284,13 @@ local function createRealm(server, player)
 				script = node(path),
 				Instance = {
 					new = function(class)
+						if class == "TeleportOptions" then
+							return {
+								SetTeleportData = function(self, data)
+									self.data = data
+								end,
+							}
+						end
 						local instance = wrap(roblox.Instance.new(class))
 						table.insert(realm.instances, instance)
 						return instance
@@ -280,17 +343,20 @@ local function createRealm(server, player)
 end
 
 -- Ein Spielserver. start() führt den echten Servercode aus.
-function mock.createServer()
+-- privateServerId angeben für einen reservierten Server
+function mock.createServer(privateServerId)
 	local server = {
 		players = {},
 		playerAdded = createSignal(),
 		playerRemoving = createSignal(),
 		closeCallbacks = {},
+		teleportInitFailed = createSignal(),
+		privateServerId = privateServerId or "",
 		sent = {},
 		hasCrashed = false,
 	}
 	local serverSignals = {}
-	for _, name in { "StateSync", "Notify", "RequestPurchase" } do
+	for _, name in { "StateSync", "Notify", "RequestPurchase", "RequestSetClosed" } do
 		serverSignals[name] = createSignal()
 	end
 	local clientSignals = {}

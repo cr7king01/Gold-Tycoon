@@ -86,8 +86,9 @@ local function runOnce(seed)
 	end
 
 	local rejoins, purchases = 0, 0
+	local takenAway = 0 -- Sand im Inventar des gegangenen Besitzers
 	local function verify(step)
-		local carried = 0
+		local carried = takenAway
 		for player, data in PlayerState.getAll() do
 			carried += data.sand
 			local capacity = Upgrades.getValue("inventory", data.upgrades.inventory)
@@ -143,9 +144,16 @@ local function runOnce(seed)
 	end
 
 	-- Ende: Der gespeicherte Stand muss dem letzten Stand entsprechen.
+	-- Der Besitzer geht, der Gast erntet in der Schonfrist noch weiter.
+	takenAway = PlayerState.get(owner).sand
 	server.leave(owner)
+	for step = 1, 600 do
+		act(guest)
+		mock.advance(STEP_SECONDS)
+		verify(`Schonfrist {step}`)
+	end
+	mock.advance(40)
 	local money, gold = world.money, world.gold
-	mock.advance(2)
 	local saved = mock.read("World", owner.UserId)
 	assert(saved.data.money == money and saved.data.gold == gold and saved.lock == nil, "Endstand falsch gespeichert")
 	assert(guest.kickMessage, "Gast wurde nicht weggeschickt")
