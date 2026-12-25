@@ -1,6 +1,6 @@
 # Projektkontext
 
-Stand: Version 1 fertig (M0 bis M6). Vom Nutzer in Studio und mit zwei echten Konten bestätigt.
+Stand: Version 1 fertig (M0 bis M6), vom Nutzer in Studio und mit zwei echten Konten bestätigt. Version 2 (Lobby): L1 fertig, noch nicht ans Spiel angeschlossen.
 
 ## Geplante Struktur
 
@@ -21,6 +21,9 @@ src/shared             -> ReplicatedStorage.Shared
   Logic/Format         Zahlen für die Anzeige
   Logic/State          Anfangszustand
   Logic/Offline        Offline-Ertrag, max. 8 h
+  Config/Lobby         Regeln für Lobby und Weltserver (V2)
+  Logic/Directory      Verzeichnis der Welten, Beitrittsregeln (V2, ungenutzt bis L2)
+  Logic/OwnerGrace     Schonfrist ohne Besitzer (V2, ungenutzt bis L2)
   Logic/SaveSchema     Prüfung, Migrationen, Sperre (reine Funktionen für UpdateAsync)
 src/server             -> ServerScriptService.Server
   Main.server          Startreihenfolge und Tick
@@ -121,7 +124,7 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 - Das Spiel bleibt bis zur Lobby nicht öffentlich.
 - Werkzeuge: Rojo, Lune, luau-lsp. Öffentliches GitHub-Repository cr7king01/Gold-Tycoon, keine Geheimnisse einchecken.
 
-## Plan Lobby (Version 2, noch nicht freigegeben, nichts gebaut)
+## Plan Lobby (Version 2, freigegeben)
 
 - Zwei Places in einem Spiel: Start-Place wird Lobby, neuer Place "Welt" (max. 4 Spieler) bekommt den heutigen Code. DataStores gelten je Spiel, Spielstände bleiben erhalten.
 - Je Sitzung ein reservierter Server: GUID in `TeleportOptions.ReservedServerId`, dann `TeleportAsync`. `ReserveServerAsync` ist laut Doku veraltet.
@@ -133,8 +136,10 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 - Zugriff im Creator Dashboard: "Secure within universe only", damit niemand die Lobby umgeht.
 - Studio: `TeleportAsync` ist im Modus Test prüfbar, `PrivateServerId` ist dort aber immer leer. Nur in Studio wird der Besitzer deshalb aus Teleportdaten gelesen.
 - Etappen: L1 Logik und Tests, L2 Weltserver, L3 Lobby, L4 Einladungen und Test mit zwei Konten.
-- Offen: Schonfrist bei Verbindungsabbruch des Besitzers, wer beitreten darf, Aussehen der Lobby.
+- Entschieden: 3 Minuten Schonfrist, wenn der Besitzer fehlt und noch Gäste da sind. Beitreten dürfen nur Roblox-Freunde des Besitzers, dazu ein Schalter "Welt geschlossen". Lobby ist eine kleine Plattform mit Menü.
+- Eintrag je Besitzer: `{ serverId, phase, playerCount, isClosed, updatedAt }`. Phasen: starting, running, ending. Nur running nimmt Gäste an.
+- Beim `claim` muss die Zuordnung Server -> Besitzer mit erneuert werden, sonst findet ein neu gestarteter Server mit gleicher ID seinen Besitzer nicht.
 
 ## Nächster Schritt
 
-Offene Fragen zur Lobby klären und Plan freigeben lassen, danach L1.
+Der Nutzer legt den Place "Welt" an und nennt beide Place-IDs. Danach L2: Weltserver.

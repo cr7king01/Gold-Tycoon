@@ -9,6 +9,7 @@ local suites: { [string]: Suite } = {
 	Upgrades = require("./Upgrades.spec") :: Suite,
 	Actions = require("./Actions.spec") :: Suite,
 	Production = require("./Production.spec") :: Suite,
+	Directory = require("./Directory.spec") :: Suite,
 	Display = require("./Display.spec") :: Suite,
 	Guards = require("./Guards.spec") :: Suite,
 	Offline = require("./Offline.spec") :: Suite,

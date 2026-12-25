@@ -6,6 +6,8 @@ Incremental-/Tycoon-Spiel für Roblox, solo oder im Koop bis 4 Spieler. Ein Astr
 
 Version 1 ist fertig (M0 bis M6), auch mit zwei echten Konten getestet. Bis es eine Lobby gibt, nicht öffentlich freigeben: Fremde würden sonst in deiner Welt landen. Spielbar: Sand sammeln, in die Siebanlage füllen, Gold verkaufen (Taste E), im Menü "Upgrades" vier Upgrades und die Sammelmaschine kaufen. Der Spielstand wird automatisch gespeichert, Maschine und Sieb arbeiten offline bis zu 8 Stunden mit 20 % Leistung weiter.
 
+Version 2 (Lobby) ist in Arbeit: L1 (Logik und Tests) ist fertig, im Spiel ändert sich dadurch noch nichts.
+
 ## Einrichtung unter Windows
 
 Repository: https://github.com/cr7king01/Gold-Tycoon
