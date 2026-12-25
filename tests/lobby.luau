@@ -223,16 +223,27 @@ lobby.createRemotes(b).RequestJoin:FireServer(a.UserId)
 mock.advance(12)
 check("Meldung", statusOf(clientB), "Diese Welt ist voll.")
 
-reset("Teleport bleibt hängen, zweite Reise wird nicht vom alten Zeitlimit getroffen")
+reset("Teleport bleibt hängen")
 a = newPlayers()
 clientA = enterLobby(a)
 mock.teleport.stuck = true
 click(clientA, "OwnWorld")
 mock.advance(26)
 check("Zeitlimit", statusOf(clientA), "Der Wechsel hat nicht geklappt. Bitte versuche es noch einmal.")
+
+reset("Altes Zeitlimit trifft keine neue Reise")
+a = newPlayers()
+clientA = enterLobby(a)
+mock.teleport.failCalls = 3
 click(clientA, "OwnWorld")
-mock.advance(24)
+mock.advance(6)
+check("erste Reise gescheitert", statusOf(clientA), "Der Wechsel hat nicht geklappt. Bitte versuche es noch einmal.")
+mock.teleport.stuck = true
+click(clientA, "OwnWorld")
+mock.advance(21)
 check("zweite Reise läuft noch", statusOf(clientA), "Du wirst in die Welt gebracht ...")
+mock.advance(6)
+check("bis zu ihrem eigenen Zeitlimit", statusOf(clientA), "Der Wechsel hat nicht geklappt. Bitte versuche es noch einmal.")
 
 reset("Roblox meldet zu viele Teleports")
 a = newPlayers()
