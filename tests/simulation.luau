@@ -8,13 +8,11 @@ local Production = require("../src/shared/Logic/Production")
 local State = require("../src/shared/Logic/State")
 local Types = require("../src/shared/Types")
 local Upgrades = require("../src/shared/Logic/Upgrades")
+local World = require("../src/shared/Config/World")
 
--- Annahmen über Karte und Spieler
+-- Annahmen über Spieler
 local STEPS_PER_SECOND = 10
 local WALK_SPEED = 16 -- Studs/s, Standardwert von Roblox
-local FIELD_TO_SIEVE = 48 -- Studs
-local SIEVE_TO_SHOP = 32
-local SHOP_TO_FIELD = 48
 local EARNED_AT = 30 * 60
 local MIX_PRICE_SHARE = 0.25
 
@@ -42,10 +40,16 @@ local SIEVE_ITEMS = { "sieveSpeed", "goldYield" }
 local ALL_ITEMS = { "inventory", "collectAmount", "sieveSpeed", "goldYield", "collector" }
 
 -- slack: Faktor auf alle Zeiten, 1 = perfekter Spieler
+-- Laufweg zwischen zwei Orten. Am Ziel reicht es, in Reichweite zu stehen.
+local function walkDistance(from: World.Point, to: World.Point): number
+	local dx, dz = to.x - from.x, to.z - from.z
+	return math.max(math.sqrt(dx * dx + dz * dz) - World.promptReach, 0)
+end
+
 local function simulate(playerCount: number, strategy: Strategy, slack: number, maxSeconds: number): Result
 	local world = State.newWorld()
 	local fields: { Types.FieldState } = {}
-	for index = 1, Balance.fieldCount do
+	for index in World.fields do
 		fields[index] = State.newField()
 	end
 	local agents: { Agent } = {}
@@ -118,12 +122,15 @@ local function simulate(playerCount: number, strategy: Strategy, slack: number, 
 				local capacity = Upgrades.getValue("inventory", agent.data.upgrades.inventory)
 				if agent.data.sand >= capacity then
 					agent.place = "sieve"
-					distance = FIELD_TO_SIEVE
+					distance = walkDistance(World.fields[agent.field], World.sieve)
 				else
 					if Actions.collect(agent.data, fields[agent.field]) == 0 then
-						agent.field = agent.field % #fields + 1 -- nächstes Feld
+						local previous = agent.field
+						agent.field = previous % #fields + 1 -- nächstes Feld
+						distance = walkDistance(World.fields[previous], World.fields[agent.field])
+					else
+						agent.busyUntil = now + Balance.collectCooldownSeconds * slack
 					end
-					agent.busyUntil = now + Balance.collectCooldownSeconds * slack
 				end
 			elseif agent.place == "sieve" then
 				depositedThisSecond += Actions.deposit(world, agent.data)
@@ -131,19 +138,19 @@ local function simulate(playerCount: number, strategy: Strategy, slack: number, 
 				local affordable = world.money + world.gold * Balance.goldPrice >= price
 				if world.gold > 0 and affordable then
 					agent.place = "shop"
-					distance = SIEVE_TO_SHOP
+					distance = walkDistance(World.sieve, World.shop)
 				elseif agent.data.sand > 0 then
 					agent.busyUntil = now + 1 -- Puffer voll: warten
 				else
 					agent.place = "field"
-					distance = FIELD_TO_SIEVE
+					distance = walkDistance(World.sieve, World.fields[agent.field])
 				end
 			else
 				local earned = Actions.sell(world)
 				result.earned += if now <= EARNED_AT then earned else 0
 				buyAll(now)
 				agent.place = "field"
-				distance = SHOP_TO_FIELD
+				distance = walkDistance(World.shop, World.fields[agent.field])
 			end
 			if distance > 0 then
 				agent.busyUntil = now + distance / WALK_SPEED * slack

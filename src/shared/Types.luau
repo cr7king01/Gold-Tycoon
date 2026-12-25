@@ -25,4 +25,12 @@ export type TickReport = {
 	goldGained: number,
 }
 
+-- Zustand, den ein Client anzeigen darf
+export type ClientState = {
+	sand: number,
+	inventoryCapacity: number,
+}
+
+export type NoticeId = "inventoryFull" | "fieldEmpty"
+
 return {}

@@ -1,6 +1,6 @@
 # Projektkontext
 
-Stand: M1 fertig, wartet auf Freigabe. Vorhanden: `src/shared` (außer Config/World, Remotes, SaveSchema) und `tests`. `src/server` und `src/client` sind leer.
+Stand: M2 gebaut, wartet auf Studio-Test und Freigabe. Module mit (Mx) existieren noch nicht.
 
 ## Geplante Struktur
 
@@ -11,8 +11,8 @@ src/shared             -> ReplicatedStorage.Shared
   Config/Balance       alle Balancing-Werte
   Config/World         Positionen und Maße der Karte
   Types                gemeinsame Typen
-  Remotes              Namen der Remotes
   Logic/Resources      zentrales Hinzufügen/Abziehen mit Grenzen
+  Logic/Guards         Reichweite und Abklingzeit prüfen
   Logic/Production     ein Tick: Maschine -> Puffer -> Sieb -> Gold, Engpass
   Logic/Upgrades       Kosten, Wirkung und Kauf
   Logic/Actions        Sammeln, Abgeben, Verkaufen, Feld nachwachsen
@@ -20,16 +20,16 @@ src/shared             -> ReplicatedStorage.Shared
   Logic/Offline        Offline-Ertrag, max. 8 h
   Logic/SaveSchema     Prüfung, Migrationen (M5)
 src/server             -> ServerScriptService.Server
-  Main.server          Startreihenfolge, Tick, Sitzungsende
+  Main.server          Startreihenfolge und Tick
   MapBuilder           baut die Karte aus Parts
-  SessionService       Weltbesitzer, Beitritt, Verlassen
-  WorldState           einziger Besitzer der gemeinsamen Daten
+  SessionService       Weltbesitzer, Sitzungsende (M5)
+  WorldState           einziger Besitzer der gemeinsamen Daten (M3)
   PlayerState          einziger Besitzer der persönlichen Daten
-  InteractionService   Sammeln, Abgeben, Verkaufen
-  PurchaseService      Upgrades und Maschine
-  SaveService          DataStore, Sperre, Wiederholung
+  FieldService         Sandfelder und Sammeln
+  PurchaseService      Upgrades und Maschine (M4)
+  SaveService          DataStore, Sperre, Wiederholung (M5)
 src/client             -> StarterPlayerScripts.Client
-  Main.client, Hud, Shop
+  Main.client, Hud, Shop (M4)
 tests                  Lune: Unit-Tests und Balancing-Simulation
 ```
 
@@ -39,9 +39,11 @@ Server-Module werden bei wachsendem Umfang ergänzt; neue Anlagen kommen als wei
 
 1. Client löst Absicht aus. Server prüft und ändert `WorldState` / `PlayerState` über `Logic/Resources`.
 2. Servertick 1x/s rechnet `Production.step` auf den Weltdaten.
-3. Server schickt den Zustand an die Clients. Diese zeigen ihn nur an.
+3. Server schickt den Zustand 1x/s und nach jeder Änderung an die Clients. Diese zeigen ihn nur an.
 
 ## Eingaben und Remotes
+
+Remotes sind in `default.project.json` angelegt. `RequestPurchase` kommt mit M4.
 
 | Name | Richtung | Inhalt | Serverprüfung |
 |---|---|---|---|
@@ -78,10 +80,10 @@ Spieler: { schemaVersion, savedAt, lock = { sessionId, expiresAt }?,
 
 ## Balancing (Stand M1)
 
-Gegenüber den Startwerten geändert: Sieb 2 statt 1 Sand/s, Sammelmaschine 360 statt 250 Geld. Alle Werte: `Config/Balance`.
+Gegenüber den Startwerten geändert: Sieb 2 statt 1 Sand/s, Sammelmaschine 380 statt 250 Geld. Alle Werte: `Config/Balance`.
 
-Simulation solo (perfekter Spieler / 1,5-fache Zeiten), Spielweise "Mischung": erstes Upgrade 0:47 / 1:13, Maschine 6:04 / 7:57.
-Laufwege sind angenommen (48/32/48 Studs) und müssen in M2 mit der echten Karte abgeglichen werden.
+Simulation solo (perfekter Spieler / 1,5-fache Zeiten), Spielweise "Mischung": erstes Upgrade 0:45 / 1:11, Maschine 6:15 / 8:31.
+Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation neu laufen lassen.
 
 ## Annahmen
 
@@ -93,9 +95,9 @@ Laufwege sind angenommen (48/32/48 Studs) und müssen in M2 mit der echten Karte
 ## Bekannte Probleme
 
 - Welt und Spieler liegen in zwei Schlüsseln und sind nicht gemeinsam atomar speicherbar. Nach einem Serverabsturz kann ein persönliches Upgrade ohne Abbuchung (oder umgekehrt) übrig bleiben. Gegenmaßnahme: nach persönlichem Kauf beide zeitnah speichern.
-- Wer solo immer nur das Günstigste kauft, bekommt die Maschine erst nach 17 bis 23 Minuten. Mit Kostenfaktoren bis 1,35 wurde keine Lösung gefunden.
+- Wer solo immer nur das Günstigste kauft, bekommt die Maschine erst nach 18 bis 24 Minuten. Mit Kostenfaktoren bis 1,35 wurde keine Lösung gefunden.
 - Kaufen 4 Spieler ohne Blick auf den Engpass, verdienen sie in 30 Minuten weniger als einer allein: Persönliche Upgrades werden viermal aus der gemeinsamen Kasse bezahlt.
-- 8 h offline mit einer Maschine bringen trotz Drosselung 288 Gold = 5760 Geld, also 16 Maschinenpreise.
+- 8 h offline mit einer Maschine bringen trotz Drosselung 288 Gold = 5760 Geld, also 15 Maschinenpreise.
 
 ## Entscheidungen
 
@@ -106,4 +108,4 @@ Laufwege sind angenommen (48/32/48 Studs) und müssen in M2 mit der echten Karte
 
 ## Nächster Schritt
 
-Freigabe M1, danach M2: Karte, Sammeln, Inventar.
+Studio-Test und Freigabe M2, danach M3: Siebanlage, Verkauf, HUD.

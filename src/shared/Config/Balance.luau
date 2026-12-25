@@ -56,7 +56,7 @@ local upgrades: { [string]: UpgradeDef } = {
 
 local machines: { [string]: MachineDef } = {
 	collector = {
-		price = 360,
+		price = 380,
 		sandPerSecond = 1,
 	},
 }
@@ -77,7 +77,6 @@ return {
 
 	fieldCapacity = 40,
 	fieldRegrowPerSecond = 1,
-	fieldCount = 8,
 
 	offlineMaxSeconds = 8 * 60 * 60,
 	offlineEfficiencyPercent = 20,
