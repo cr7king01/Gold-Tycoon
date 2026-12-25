@@ -4,7 +4,7 @@ Incremental-/Tycoon-Spiel für Roblox, solo oder im Koop bis 4 Spieler. Ein Astr
 
 ## Stand
 
-M2 gebaut, Test in Studio steht aus: Wüstenkarte, 8 nachwachsende Sandfelder, Sammeln mit Taste E, persönliches Inventar mit Anzeige. Sieb, Verkauf, Upgrades und Speichern fehlen noch.
+M3 gebaut, Test in Studio steht aus. Der Kreislauf ist spielbar: Sand sammeln, in die Siebanlage füllen, Gold verkaufen, alles mit Taste E. Upgrades, Sammelmaschine und Speichern fehlen noch, Geld ist also noch nicht ausgebbar.
 
 ## Einrichtung unter Windows
 
@@ -81,13 +81,17 @@ Im Projektordner, Studio wird nicht gebraucht:
 ```powershell
 lune run tests/run
 ```
+Servercode in einer nachgebauten Roblox-Umgebung:
+```powershell
+lune run tests/server
+```
 Balancing-Simulation für 1 und 4 Spieler:
 ```powershell
 lune run tests/simulate
 ```
-Der Code in `src/server` und `src/client` wird davon nicht abgedeckt und muss in Studio getestet werden.
+Anzeige, Bedienung, Aussehen und echtes Netzwerk deckt das nicht ab, das muss in Studio getestet werden.
 
-Beide enden mit Fehlercode 1, wenn etwas nicht stimmt.
+Alle drei enden mit Fehlercode 1, wenn etwas nicht stimmt.
 
 Typprüfung (einmalig vorher `lune setup` ausführen):
 ```powershell

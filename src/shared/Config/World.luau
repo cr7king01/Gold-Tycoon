@@ -30,7 +30,6 @@ return {
 	fieldSize = 14,
 	moundMaxHeight = 3,
 
-	-- Gebaut werden Sieb und Verkaufsstelle in M3. Die Simulation nutzt die Plätze schon jetzt.
 	sieve = { x = 0, z = 0 } :: Point,
 	shop = { x = 0, z = -36 } :: Point,
 

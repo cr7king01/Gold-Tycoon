@@ -5,6 +5,7 @@
 local Actions = require("../src/shared/Logic/Actions")
 local Balance = require("../src/shared/Config/Balance")
 local Production = require("../src/shared/Logic/Production")
+local RollingAverage = require("../src/shared/Logic/RollingAverage")
 local State = require("../src/shared/Logic/State")
 local Types = require("../src/shared/Types")
 local Upgrades = require("../src/shared/Logic/Upgrades")
@@ -60,8 +61,7 @@ local function simulate(playerCount: number, strategy: Strategy, slack: number, 
 	local result: Result = { firstUpgrade = nil, machine = nil, allMax = nil, earned = 0, sieveShare = 0 }
 	local sieveLimited, ticks = 0, 0
 	local depositedThisSecond = 0
-	local inflow: { number } = {}
-	local inflowSum = 0
+	local inflow = RollingAverage.new(Balance.inflowAverageSeconds)
 
 	local function findCheapest(items: { string }): (string?, number, Agent)
 		local bestId: string?, bestPrice, bestAgent = nil, math.huge, agents[1]
@@ -80,8 +80,7 @@ local function simulate(playerCount: number, strategy: Strategy, slack: number, 
 		if strategy == "Maschine" and world.machines.collector == 0 then
 			return findCheapest({ "collector" })
 		elseif strategy == "Engpass" or strategy == "Mischung" then
-			local average = inflowSum / math.max(#inflow, 1)
-			local items = if Production.getBottleneck(world, average) == "sieve" then SIEVE_ITEMS else SAND_ITEMS
+			local items = if Production.getBottleneck(world, RollingAverage.get(inflow)) == "sieve" then SIEVE_ITEMS else SAND_ITEMS
 			local id, price, buyer = findCheapest(items)
 			local saving = strategy == "Mischung" and world.machines.collector == 0
 			if saving and price > Balance.machines.collector.price * MIX_PRICE_SHARE then
@@ -158,13 +157,8 @@ local function simulate(playerCount: number, strategy: Strategy, slack: number, 
 		end
 		if step % STEPS_PER_SECOND == 0 then
 			local report = Production.step(world)
-			local sandIn = depositedThisSecond + report.machineSand
+			RollingAverage.push(inflow, depositedThisSecond + report.machineSand)
 			depositedThisSecond = 0
-			table.insert(inflow, sandIn)
-			inflowSum += sandIn
-			if #inflow > Balance.inflowAverageSeconds then
-				inflowSum -= table.remove(inflow, 1) :: number
-			end
 			for _, field in fields do
 				Actions.regrowField(field)
 			end

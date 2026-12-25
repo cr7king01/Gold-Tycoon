@@ -33,6 +33,10 @@ return {
 		expect.equal(report.machineSand, 0)
 		expect.equal(world.sieveBuffer, Balance.sieveBufferCapacity - Production.getSieveSpeed(world))
 	end,
+	["Gold pro Minute"] = function()
+		-- 2 Sand/s bei 5 % sind 0,1 Gold/s
+		expect.equal(Production.getGoldPerMinute(State.newWorld(), 2), 6)
+	end,
 	["Engpass richtet sich nach der Auslastung des Siebs"] = function()
 		local world = State.newWorld()
 		local speed = Production.getSieveSpeed(world)

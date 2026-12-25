@@ -66,6 +66,7 @@ return {
 	machines = machines,
 
 	collectCooldownSeconds = 0.5,
+	stationCooldownSeconds = 0.25, -- Einfüllen und Verkaufen
 	sieveBufferCapacity = 100,
 	-- Erreicht die gemittelte Sandzufuhr diesen Anteil des Siebtempos, gilt das Sieb als Engpass
 	bottleneckLoadPercent = 90,

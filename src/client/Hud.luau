@@ -4,56 +4,115 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Types = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Types"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared:WaitForChild("Logic"):WaitForChild("Format"))
+local Types = require(Shared:WaitForChild("Types"))
 
 local Hud = {}
 
 local NOTICE_SECONDS = 2
 local NOTICE_TEXTS: { [Types.NoticeId]: string } = {
-	inventoryFull = "Inventar voll",
+	inventoryFull = "Inventar voll. Bring den Sand zur Siebanlage.",
+	inventoryEmpty = "Du hast keinen Sand dabei",
 	fieldEmpty = "Dieses Feld ist leer und wächst nach",
+	bufferFull = "Siebpuffer ist voll",
+	noGold = "Noch kein Gold zum Verkaufen",
+	sold = "Gold verkauft: +%s Geld",
 }
+local BOTTLENECK_TEXTS: { [Types.Bottleneck]: string } = {
+	sieve = "Sieb zu langsam",
+	sand = "zu wenig Sand",
+}
+local ROW_HEIGHT = 26
+local PANEL_WIDTH = 270
+local PADDING = 10
 local NORMAL_COLOR = Color3.fromRGB(255, 255, 255)
-local FULL_COLOR = Color3.fromRGB(255, 190, 80)
-
-local function createLabel(name: string, position: UDim2, anchor: Vector2, parent: Instance): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.AnchorPoint = anchor
-	label.Position = position
-	label.Size = UDim2.fromOffset(300, 44)
-	label.BackgroundColor3 = Color3.fromRGB(30, 25, 20)
-	label.BackgroundTransparency = 0.3
-	label.BorderSizePixel = 0
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 20
-	label.TextColor3 = NORMAL_COLOR
-	label.Text = ""
-	label.Parent = parent
-	return label
-end
+local WARN_COLOR = Color3.fromRGB(255, 190, 80)
+local NAME_COLOR = Color3.fromRGB(205, 190, 165)
+local PANEL_COLOR = Color3.fromRGB(30, 25, 20)
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "Hud"
 gui.ResetOnSpawn = false
 
-local inventoryLabel = createLabel("Inventory", UDim2.new(0.5, 0, 0, 12), Vector2.new(0.5, 0), gui)
-inventoryLabel.Text = "Sand: wird geladen"
-local noticeLabel = createLabel("Notice", UDim2.new(0.5, 0, 0, 64), Vector2.new(0.5, 0), gui)
-noticeLabel.Size = UDim2.fromOffset(420, 40)
+local panel = Instance.new("Frame")
+panel.Name = "Panel"
+panel.AnchorPoint = Vector2.new(0, 0.5)
+panel.Position = UDim2.new(0, 12, 0.4, 0)
+panel.BackgroundColor3 = PANEL_COLOR
+panel.BackgroundTransparency = 0.3
+panel.BorderSizePixel = 0
+panel.Parent = gui
+
+local function createText(name: string, parent: Instance): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.BorderSizePixel = 0
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 16
+	label.TextColor3 = NORMAL_COLOR
+	label.Parent = parent
+	return label
+end
+
+local rowCount = 0
+local function createRow(title: string): TextLabel
+	local y = PADDING + rowCount * ROW_HEIGHT
+	rowCount += 1
+	panel.Size = UDim2.fromOffset(PANEL_WIDTH, PADDING * 2 + rowCount * ROW_HEIGHT)
+
+	local name = createText(`{title}Name`, panel)
+	name.Position = UDim2.fromOffset(PADDING, y)
+	name.Size = UDim2.fromOffset(100, ROW_HEIGHT)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.TextColor3 = NAME_COLOR
+	name.Text = title
+
+	local value = createText(`{title}Value`, panel)
+	value.Position = UDim2.fromOffset(PADDING + 100, y)
+	value.Size = UDim2.fromOffset(PANEL_WIDTH - PADDING * 2 - 100, ROW_HEIGHT)
+	value.TextXAlignment = Enum.TextXAlignment.Right
+	value.Text = "..."
+	return value
+end
+
+local moneyValue = createRow("Geld")
+local goldValue = createRow("Gold")
+local rateValue = createRow("Produktion")
+local sieveValue = createRow("Siebpuffer")
+local inventoryValue = createRow("Dein Sand")
+local bottleneckValue = createRow("Engpass")
+
+local noticeLabel = createText("Notice", gui)
+noticeLabel.AnchorPoint = Vector2.new(0.5, 0)
+noticeLabel.Position = UDim2.new(0.5, 0, 0, 16)
+noticeLabel.Size = UDim2.fromOffset(440, 40)
+noticeLabel.BackgroundColor3 = PANEL_COLOR
+noticeLabel.BackgroundTransparency = 0.3
 noticeLabel.Visible = false
 
 local noticeCount = 0
 
-function Hud.show(state: Types.ClientState)
-	inventoryLabel.Text = `Sand: {state.sand} / {state.inventoryCapacity}`
-	inventoryLabel.TextColor3 = if state.sand >= state.inventoryCapacity then FULL_COLOR else NORMAL_COLOR
+local function showFillState(label: TextLabel, amount: number, capacity: number)
+	label.Text = `{Format.integer(amount)} / {Format.integer(capacity)}`
+	label.TextColor3 = if amount >= capacity then WARN_COLOR else NORMAL_COLOR
 end
 
-function Hud.notify(notice: Types.NoticeId)
+function Hud.show(state: Types.ClientState)
+	moneyValue.Text = Format.integer(state.money)
+	goldValue.Text = Format.integer(state.gold)
+	rateValue.Text = `{Format.oneDecimal(state.goldPerMinute)} Gold/min`
+	showFillState(sieveValue, state.sieveBuffer, state.sieveCapacity)
+	showFillState(inventoryValue, state.sand, state.inventoryCapacity)
+	bottleneckValue.Text = BOTTLENECK_TEXTS[state.bottleneck]
+end
+
+function Hud.notify(notice: Types.NoticeId, amount: number?)
 	noticeCount += 1
 	local current = noticeCount
-	noticeLabel.Text = NOTICE_TEXTS[notice]
+	local text = NOTICE_TEXTS[notice]
+	noticeLabel.Text = if amount then string.format(text, Format.integer(amount)) else text
 	noticeLabel.Visible = true
 	task.delay(NOTICE_SECONDS, function()
 		-- Nur ausblenden, wenn inzwischen kein neuer Hinweis kam

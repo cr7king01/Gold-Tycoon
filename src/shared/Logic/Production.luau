@@ -8,8 +8,6 @@ local Upgrades = require("./Upgrades")
 
 local Production = {}
 
-export type Bottleneck = "sieve" | "sand"
-
 function Production.getMachineRate(world: Types.WorldData): number
 	local rate = 0
 	for machineId, def in Balance.machines do
@@ -38,9 +36,13 @@ function Production.step(world: Types.WorldData): Types.TickReport
 	return { machineSand = machineSand, sievedSand = sieved, goldGained = goldGained }
 end
 
+function Production.getGoldPerMinute(world: Types.WorldData, sievedPerSecond: number): number
+	return sievedPerSecond * 60 * Upgrades.getValue("goldYield", world.upgrades.goldYield) / Balance.goldUnit
+end
+
 -- sandPerSecond: Sand, der tatsächlich in den Puffer kam (Hand und Maschinen), gemittelt über
 -- Balance.inflowAverageSeconds. Der Pufferstand taugt nicht als Maß: Er springt bei jeder Lieferung.
-function Production.getBottleneck(world: Types.WorldData, sandPerSecond: number): Bottleneck
+function Production.getBottleneck(world: Types.WorldData, sandPerSecond: number): Types.Bottleneck
 	local threshold = Production.getSieveSpeed(world) * Balance.bottleneckLoadPercent / 100
 	return if sandPerSecond >= threshold then "sieve" else "sand"
 end

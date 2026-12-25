@@ -25,12 +25,21 @@ export type TickReport = {
 	goldGained: number,
 }
 
+-- Was die Goldproduktion gerade begrenzt
+export type Bottleneck = "sieve" | "sand"
+
 -- Zustand, den ein Client anzeigen darf
 export type ClientState = {
 	sand: number,
 	inventoryCapacity: number,
+	money: number,
+	gold: number,
+	sieveBuffer: number,
+	sieveCapacity: number,
+	goldPerMinute: number,
+	bottleneck: Bottleneck,
 }
 
-export type NoticeId = "inventoryFull" | "fieldEmpty"
+export type NoticeId = "inventoryFull" | "inventoryEmpty" | "fieldEmpty" | "bufferFull" | "noGold" | "sold"
 
 return {}

@@ -1,6 +1,6 @@
 # Projektkontext
 
-Stand: M2 gebaut, wartet auf Studio-Test und Freigabe. Module mit (Mx) existieren noch nicht.
+Stand: M3 gebaut, wartet auf Studio-Test und Freigabe. Module mit (Mx) existieren noch nicht.
 
 ## Geplante Struktur
 
@@ -16,6 +16,8 @@ src/shared             -> ReplicatedStorage.Shared
   Logic/Production     ein Tick: Maschine -> Puffer -> Sieb -> Gold, Engpass
   Logic/Upgrades       Kosten, Wirkung und Kauf
   Logic/Actions        Sammeln, Abgeben, Verkaufen, Feld nachwachsen
+  Logic/RollingAverage Mittelwert für Rate und Engpass
+  Logic/Format         Zahlen für die Anzeige
   Logic/State          Anfangszustand
   Logic/Offline        Offline-Ertrag, max. 8 h
   Logic/SaveSchema     Prüfung, Migrationen (M5)
@@ -23,14 +25,17 @@ src/server             -> ServerScriptService.Server
   Main.server          Startreihenfolge und Tick
   MapBuilder           baut die Karte aus Parts
   SessionService       Weltbesitzer, Sitzungsende (M5)
-  WorldState           einziger Besitzer der gemeinsamen Daten (M3)
+  WorldState           einziger Besitzer der gemeinsamen Daten
+  StateSync            schickt den Anzeige-Zustand an die Clients
+  Interaction          prüft jede Taste: Figur, Reichweite, Abklingzeit
   PlayerState          einziger Besitzer der persönlichen Daten
   FieldService         Sandfelder und Sammeln
+  StationService       Siebanlage und Verkaufsstelle
   PurchaseService      Upgrades und Maschine (M4)
   SaveService          DataStore, Sperre, Wiederholung (M5)
 src/client             -> StarterPlayerScripts.Client
   Main.client, Hud, Shop (M4)
-tests                  Lune: Unit-Tests und Balancing-Simulation
+tests                  Lune: run (Logik), server (Servercode mit Attrappe), simulate (Balancing)
 ```
 
 Server-Module werden bei wachsendem Umfang ergänzt; neue Anlagen kommen als weitere Schritte in `Production`.
@@ -52,7 +57,7 @@ Remotes sind in `default.project.json` angelegt. `RequestPurchase` kommt mit M4.
 | ProximityPrompt Verkauf | Spieler -> Server | keiner | Distanz, Abklingzeit, Gold vorhanden |
 | RequestPurchase | Client -> Server | itemId | Typ, bekannte ID, Abklingzeit, Maximalstufe, Kosten |
 | StateSync | Server -> Client | Welt + eigene Daten | - |
-| Notify | Server -> Client | Hinweistext-ID | - |
+| Notify | Server -> Client | Hinweis-ID, optional Betrag | - |
 
 ## Formeln
 
@@ -60,6 +65,7 @@ Remotes sind in `default.project.json` angelegt. `RequestPurchase` kommt mit M4.
 - Alle Mengen sind ganze Zahlen. Ausbeute und Goldrest zählen in Zehntausendstel (500 = 5 %).
 - Goldertrag: Rest += gesiebter Sand * Ausbeute; ganze Einheiten gehen in Gold, der Bruchteil bleibt im Rest
 - Offline-Schritte = abrunden(begrenzt(jetzt - savedAt, 0, 8 h) * 20 %); nur Maschine und Sieb laufen, verkauft wird nichts
+- Gold pro Minute = gesiebter Sand/s (Mittel über 30 s) * 60 * Ausbeute
 - Engpass: Sandzufuhr (Mittel über 30 s) >= 90 % des Siebtempos -> Sieb, sonst Sand
 
 ## Speicherschema v1
@@ -108,4 +114,4 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 
 ## Nächster Schritt
 
-Studio-Test und Freigabe M2, danach M3: Siebanlage, Verkauf, HUD.
+Studio-Test und Freigabe M3, danach M4: Upgrades, Sammelmaschine.
