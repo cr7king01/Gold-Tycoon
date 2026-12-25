@@ -18,6 +18,9 @@ local NOTICE_TEXTS: { [Types.NoticeId]: string } = {
 	bufferFull = "Siebpuffer ist voll",
 	noGold = "Noch kein Gold zum Verkaufen",
 	sold = "Gold verkauft: +%s Geld",
+	purchased = "Gekauft",
+	notEnoughMoney = "Nicht genug Geld",
+	maxLevel = "Nicht weiter ausbaubar",
 }
 local BOTTLENECK_TEXTS: { [Types.Bottleneck]: string } = {
 	sieve = "Sieb zu langsam",

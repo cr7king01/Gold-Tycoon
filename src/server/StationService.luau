@@ -1,5 +1,5 @@
 --!strict
--- Siebanlage (Sand einfüllen) und Verkaufsstelle.
+-- Siebanlage (Sand einfüllen), Verkaufsstelle und Anzeige aller Anlagen.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -32,12 +32,13 @@ local function onSell(player: Player)
 	end
 end
 
--- Puffer und Goldbestand an den Anlagen anzeigen.
+-- Puffer, Goldbestand und Sammelmaschine an den Bestand anpassen.
 function StationService.refresh()
 	if view then
 		local world = WorldState.get()
 		MapBuilder.showSieve(view.sieve, world.sieveBuffer, Balance.sieveBufferCapacity)
 		MapBuilder.showShop(view.shop, world.gold, Balance.goldPrice)
+		MapBuilder.showCollector(view.collector, world.machines.collector > 0)
 	end
 end
 

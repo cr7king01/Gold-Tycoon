@@ -32,6 +32,7 @@ return {
 
 	sieve = { x = 0, z = 0 } :: Point,
 	shop = { x = 0, z = -36 } :: Point,
+	collector = { x = -24, z = 0 } :: Point,
 
 	-- Reichweite, in der die Taste angezeigt wird
 	promptReach = 12,

@@ -59,6 +59,36 @@ return {
 		expect.equal(Upgrades.purchase(world, player, "collector"), "maxLevel")
 		expect.equal(world.money, Balance.machines.collector.price)
 	end,
+	["Kaufmenü enthält alles genau einmal und zeigt die echten Preise"] = function()
+		local world, player = State.newWorld(), State.newPlayer()
+		player.upgrades.inventory = 1
+		local seen: { [string]: boolean } = {}
+		for _, offer in Upgrades.getOffers(world, player) do
+			expect.equal(seen[offer.id], nil, offer.id)
+			seen[offer.id] = true
+			expect.equal(offer.price, Upgrades.getNextPrice(world, player, offer.id), offer.id)
+			assert(offer.nextValue > offer.value, offer.id)
+			if offer.id == "inventory" then
+				expect.equal(`{offer.level},{offer.value},{offer.nextValue}`, "1,30,40")
+			end
+		end
+		for _, defs in { Balance.upgrades, Balance.machines } :: { { [string]: unknown } } do
+			for id in defs do
+				expect.equal(seen[id], true, id)
+			end
+		end
+	end,
+	["Kaufmenü ohne Preis bei Maximum"] = function()
+		local world, player = State.newWorld(), State.newPlayer()
+		world.upgrades.sieveSpeed = Balance.upgrades.sieveSpeed.maxLevel
+		world.machines.collector = 1
+		for _, offer in Upgrades.getOffers(world, player) do
+			if offer.id == "sieveSpeed" or offer.id == "collector" then
+				expect.equal(offer.price, nil, offer.id)
+				expect.equal(offer.nextValue, offer.value, offer.id)
+			end
+		end
+	end,
 	["unbekannte IDs werden abgelehnt"] = function()
 		local world, player = State.newWorld(), State.newPlayer()
 		world.money = 1000

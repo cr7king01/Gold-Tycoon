@@ -28,6 +28,19 @@ export type TickReport = {
 -- Was die Goldproduktion gerade begrenzt
 export type Bottleneck = "sieve" | "sand"
 
+export type Scope = "world" | "personal"
+
+-- Eine Zeile im Kaufmenü
+export type Offer = {
+	id: string,
+	scope: Scope,
+	level: number,
+	maxLevel: number,
+	value: number, -- Wirkung jetzt
+	nextValue: number, -- Wirkung nach dem Kauf
+	price: number?, -- nil: nicht mehr kaufbar
+}
+
 -- Zustand, den ein Client anzeigen darf
 export type ClientState = {
 	sand: number,
@@ -38,8 +51,18 @@ export type ClientState = {
 	sieveCapacity: number,
 	goldPerMinute: number,
 	bottleneck: Bottleneck,
+	offers: { Offer },
 }
 
-export type NoticeId = "inventoryFull" | "inventoryEmpty" | "fieldEmpty" | "bufferFull" | "noGold" | "sold"
+export type NoticeId =
+	"inventoryFull"
+	| "inventoryEmpty"
+	| "fieldEmpty"
+	| "bufferFull"
+	| "noGold"
+	| "sold"
+	| "purchased"
+	| "notEnoughMoney"
+	| "maxLevel"
 
 return {}

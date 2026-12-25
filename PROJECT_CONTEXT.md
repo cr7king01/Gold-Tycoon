@@ -1,6 +1,6 @@
 # Projektkontext
 
-Stand: M3 gebaut, wartet auf Studio-Test und Freigabe. Module mit (Mx) existieren noch nicht.
+Stand: M4 gebaut, wartet auf Studio-Test und Freigabe. Module mit (Mx) existieren noch nicht.
 
 ## Geplante Struktur
 
@@ -31,11 +31,11 @@ src/server             -> ServerScriptService.Server
   PlayerState          einziger Besitzer der persönlichen Daten
   FieldService         Sandfelder und Sammeln
   StationService       Siebanlage und Verkaufsstelle
-  PurchaseService      Upgrades und Maschine (M4)
+  PurchaseService      Käufe von Upgrades und Maschine
   SaveService          DataStore, Sperre, Wiederholung (M5)
 src/client             -> StarterPlayerScripts.Client
-  Main.client, Hud, Shop (M4)
-tests                  Lune: run (Logik), server (Servercode mit Attrappe), simulate (Balancing)
+  Main.client, Hud, Shop
+tests                  Lune: run (Logik), server (Server und Client mit Attrappe aus mock), simulate (Balancing)
 ```
 
 Server-Module werden bei wachsendem Umfang ergänzt; neue Anlagen kommen als weitere Schritte in `Production`.
@@ -48,7 +48,7 @@ Server-Module werden bei wachsendem Umfang ergänzt; neue Anlagen kommen als wei
 
 ## Eingaben und Remotes
 
-Remotes sind in `default.project.json` angelegt. `RequestPurchase` kommt mit M4.
+Remotes sind in `default.project.json` angelegt. Gekauft werden kann von überall auf der Karte, daher keine Distanzprüfung bei `RequestPurchase`.
 
 | Name | Richtung | Inhalt | Serverprüfung |
 |---|---|---|---|
@@ -56,7 +56,7 @@ Remotes sind in `default.project.json` angelegt. `RequestPurchase` kommt mit M4.
 | ProximityPrompt Sieb | Spieler -> Server | keiner | Distanz, Abklingzeit, Sand vorhanden, Platz im Puffer |
 | ProximityPrompt Verkauf | Spieler -> Server | keiner | Distanz, Abklingzeit, Gold vorhanden |
 | RequestPurchase | Client -> Server | itemId | Typ, bekannte ID, Abklingzeit, Maximalstufe, Kosten |
-| StateSync | Server -> Client | Welt + eigene Daten | - |
+| StateSync | Server -> Client | Welt, eigene Daten, Angebote mit Preisen | - |
 | Notify | Server -> Client | Hinweis-ID, optional Betrag | - |
 
 ## Formeln
@@ -93,6 +93,7 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 
 ## Annahmen
 
+- Jeder Spieler darf aus der gemeinsamen Kasse kaufen, auch Gäste.
 - Sammelmaschine ist in V1 ein Einmalkauf, genau ein Stück.
 - Verkaufen verkauft das gesamte gemeinsame Gold.
 - Die Karte wird per Code erzeugt, nicht von Hand in Studio gebaut.
@@ -114,4 +115,4 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 
 ## Nächster Schritt
 
-Studio-Test und Freigabe M3, danach M4: Upgrades, Sammelmaschine.
+Studio-Test und Freigabe M4, danach M5: Speicherung, Offline-Fortschritt, Sitzungsende beim Gehen des Besitzers.

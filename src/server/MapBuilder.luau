@@ -22,10 +22,16 @@ export type ShopView = {
 	prompt: ProximityPrompt,
 }
 
+export type CollectorView = {
+	model: Folder,
+	parent: Instance,
+}
+
 export type MapView = {
 	fields: { FieldView },
 	sieve: SieveView,
 	shop: ShopView,
+	collector: CollectorView,
 }
 
 local GROUND_COLOR = Color3.fromRGB(214, 178, 112)
@@ -163,6 +169,30 @@ local function buildShop(parent: Instance): ShopView
 	return { prompt = createPrompt("Gold verkaufen", base) }
 end
 
+-- Wird gebaut, aber erst nach dem Kauf in die Karte gehängt.
+local function buildCollector(parent: Instance): CollectorView
+	local model = Instance.new("Folder")
+	model.Name = "Collector"
+
+	local x, z = World.collector.x, World.collector.z
+	local base = createMetal("Body", Vector3.new(8, 5, 6), Vector3.new(x, 3.5, z), METAL_COLOR, model)
+	createMetal("Tracks", Vector3.new(9, 1, 7), Vector3.new(x, 0.5, z), DARK_METAL_COLOR, model)
+	createMetal("Scoop", Vector3.new(2, 2, 7), Vector3.new(x - 5, 1.5, z), GOLD_COLOR, model)
+
+	-- Rohr vom Gehäuse zum Glasbehälter der Siebanlage
+	local pipeStart, pipeEnd = x + 2, World.sieve.x - 4
+	createMetal("PipeUp", Vector3.new(1, 8, 1), Vector3.new(pipeStart, 10, z), DARK_METAL_COLOR, model)
+	createMetal(
+		"PipeAcross",
+		Vector3.new(pipeEnd - pipeStart, 1, 1),
+		Vector3.new((pipeStart + pipeEnd) / 2, 13.5, z),
+		DARK_METAL_COLOR,
+		model
+	)
+	createSign("Sammelmaschine", 14, base)
+	return { model = model, parent = parent }
+end
+
 function MapBuilder.build(): MapView
 	local map = Instance.new("Folder")
 	map.Name = "Map"
@@ -194,8 +224,10 @@ function MapBuilder.build(): MapView
 	local sieve = buildSieve(map)
 	local shop = buildShop(map)
 
+	local collector = buildCollector(map)
+
 	map.Parent = Workspace
-	return { fields = fields, sieve = sieve, shop = shop }
+	return { fields = fields, sieve = sieve, shop = shop, collector = collector }
 end
 
 -- Höhe des Sandhaufens und Text der Taste an den Füllstand anpassen.
@@ -219,6 +251,10 @@ end
 
 function MapBuilder.showShop(view: ShopView, gold: number, price: number)
 	view.prompt.ObjectText = `{gold} Gold zu je {price} Geld`
+end
+
+function MapBuilder.showCollector(view: CollectorView, isOwned: boolean)
+	view.model.Parent = if isOwned then view.parent else nil
 end
 
 return MapBuilder

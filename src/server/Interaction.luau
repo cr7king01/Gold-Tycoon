@@ -11,7 +11,7 @@ local World = require(ReplicatedStorage.Shared.Config.World)
 
 local Interaction = {}
 
-export type Kind = "collect" | "deposit" | "sell"
+export type Kind = "collect" | "deposit" | "sell" | "purchase"
 
 local lastUse: { [Player]: { [Kind]: number } } = {}
 
@@ -24,6 +24,18 @@ local function getPosition(player: Player): Vector3?
 		return root.Position
 	end
 	return nil
+end
+
+-- Prüft die Abklingzeit und startet sie neu, wenn sie abgelaufen ist.
+function Interaction.tryUse(player: Player, kind: Kind, cooldownSeconds: number): boolean
+	local uses = lastUse[player] or {}
+	local now = os.clock()
+	if not Guards.isCooldownOver(uses[kind], now, cooldownSeconds) then
+		return false
+	end
+	uses[kind] = now
+	lastUse[player] = uses
+	return true
 end
 
 -- Die Abklingzeit gilt je Spieler und Art, also für alle Sandfelder zusammen.
@@ -40,14 +52,9 @@ function Interaction.connect(
 		if data == nil or position == nil or not Guards.isInReach(position.X, position.Z, point) then
 			return
 		end
-		local uses = lastUse[player] or {}
-		local now = os.clock()
-		if not Guards.isCooldownOver(uses[kind], now, cooldownSeconds) then
-			return
+		if Interaction.tryUse(player, kind, cooldownSeconds) then
+			handler(player, data)
 		end
-		uses[kind] = now
-		lastUse[player] = uses
-		handler(player, data)
 	end)
 end
 

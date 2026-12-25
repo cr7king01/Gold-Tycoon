@@ -26,6 +26,7 @@ function StateSync.toPlayer(player: Player)
 		sieveCapacity = Balance.sieveBufferCapacity,
 		goldPerMinute = WorldState.getGoldPerMinute(),
 		bottleneck = WorldState.getBottleneck(),
+		offers = Upgrades.getOffers(world, data),
 	}
 	ReplicatedStorage.Remotes.StateSync:FireClient(player, clientState)
 end

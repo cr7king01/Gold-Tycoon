@@ -59,4 +59,39 @@ function Upgrades.purchase(world: Types.WorldData, player: Types.PlayerData, ite
 	return "ok"
 end
 
+-- Alle Angebote für einen Spieler in der Reihenfolge des Kaufmenüs.
+function Upgrades.getOffers(world: Types.WorldData, player: Types.PlayerData): { Types.Offer }
+	local offers: { Types.Offer } = {}
+	for index, itemId in Balance.shopOrder do
+		local price = Upgrades.getNextPrice(world, player, itemId)
+		local upgrade = Balance.upgrades[itemId]
+		if upgrade then
+			local level = levelsFor(world, player, itemId)[itemId] or 0
+			offers[index] = {
+				id = itemId,
+				scope = upgrade.scope,
+				level = level,
+				maxLevel = upgrade.maxLevel,
+				value = Upgrades.getValue(itemId, level),
+				nextValue = Upgrades.getValue(itemId, math.min(level + 1, upgrade.maxLevel)),
+				price = price,
+			}
+		else
+			local machine = Balance.machines[itemId]
+			assert(machine, `Unbekannter Gegenstand im Kaufmenü: {itemId}`)
+			local count = world.machines[itemId] or 0
+			offers[index] = {
+				id = itemId,
+				scope = "world",
+				level = count,
+				maxLevel = 1,
+				value = machine.sandPerSecond * count,
+				nextValue = machine.sandPerSecond,
+				price = price,
+			}
+		end
+	end
+	return offers
+end
+
 return Upgrades

@@ -64,9 +64,11 @@ local machines: { [string]: MachineDef } = {
 return {
 	upgrades = upgrades,
 	machines = machines,
+	shopOrder = { "inventory", "collectAmount", "sieveSpeed", "goldYield", "collector" },
 
 	collectCooldownSeconds = 0.5,
 	stationCooldownSeconds = 0.25, -- Einfüllen und Verkaufen
+	purchaseCooldownSeconds = 0.2,
 	sieveBufferCapacity = 100,
 	-- Erreicht die gemittelte Sandzufuhr diesen Anteil des Siebtempos, gilt das Sieb als Engpass
 	bottleneckLoadPercent = 90,
