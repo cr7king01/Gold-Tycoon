@@ -291,5 +291,39 @@ mock.advance(10)
 check("Sperre des Gastes gelöst", savedPlayer(b).lock, nil)
 check("Sitzung läuft weiter", statusOf(server, a), "ok")
 
+reset("Gast kommt sofort zurück, während sein Speichern noch läuft")
+server = startServer(a, b)
+dataOf(server, b).sand = 15
+mock.dataStore.fail = true
+server.leave(b)
+mock.advance(0.5)
+mock.dataStore.fail = false
+b = mock.createPlayer(FIELD, b.UserId)
+server.join(b)
+mock.advance(20)
+check("lädt den neuen Stand", dataOf(server, b).sand, 15)
+mock.advance(70)
+check("behält seine Sperre", `{statusOf(server, b)},{b.kickMessage}`, "ok,nil")
+
+reset("Gast bricht das Laden ab und kommt sofort zurück")
+server = startServer(a)
+mock.dataStore.latency = 2
+server.join(b)
+mock.advance(1)
+server.leave(b)
+b = mock.createPlayer(FIELD, b.UserId)
+server.join(b)
+mock.advance(80)
+check("behält seine Sperre", `{statusOf(server, b)},{b.kickMessage}`, "ok,nil")
+
+reset("Antwort beim letzten Speichern geht verloren")
+server = startServer(a, b)
+worldOf(server).money = 5
+mock.dataStore.failAfterWrite = 3
+server.leave(a)
+mock.advance(10)
+check("Hinweis stimmt", string.find(b.kickMessage, "wurde gespeichert", 1, true) ~= nil, true)
+check("Stand", `{savedWorld(a).data.money},{savedWorld(a).lock}`, "5,nil")
+
 print(`{passed} bestanden, {failed} fehlgeschlagen`)
 process.exit(if failed == 0 then 0 else 1)

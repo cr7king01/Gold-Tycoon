@@ -4,7 +4,7 @@ Incremental-/Tycoon-Spiel für Roblox, solo oder im Koop bis 4 Spieler. Ein Astr
 
 ## Stand
 
-M5 gebaut, Test mit echtem Datenspeicher steht aus. Spielbar: Sand sammeln, in die Siebanlage füllen, Gold verkaufen (Taste E), im Menü "Upgrades" vier Upgrades und die Sammelmaschine kaufen. Der Spielstand wird automatisch gespeichert, Maschine und Sieb arbeiten offline bis zu 8 Stunden mit 20 % Leistung weiter.
+M6 läuft: Speichern ist in Studio bestätigt, der Test mit zwei echten Konten steht aus. Spielbar: Sand sammeln, in die Siebanlage füllen, Gold verkaufen (Taste E), im Menü "Upgrades" vier Upgrades und die Sammelmaschine kaufen. Der Spielstand wird automatisch gespeichert, Maschine und Sieb arbeiten offline bis zu 8 Stunden mit 20 % Leistung weiter.
 
 ## Einrichtung unter Windows
 
@@ -76,6 +76,13 @@ Code nur in den Dateien ändern, nicht in Studio. Rojo überschreibt Änderungen
 
 Die Testspieler sind keine echten Konten (nach Forenberichten negative UserIds). Studio speichert in eigene Datenspeicher mit der Endung `_Studio`, getrennt vom veröffentlichten Spiel. Echtes Speichern und Beitreten muss zusätzlich mit zwei Konten im veröffentlichten, nicht öffentlichen Spiel geprüft werden.
 
+### Zwei echte Konten
+Studio-Testspieler ersetzen das nicht. Nötig sind ein zweites Konto (Freund) und ein zweites Gerät.
+1. `rojo serve` starten und in Studio verbinden, damit der aktuelle Code im Place ist.
+2. File > Publish. Das Spiel nicht öffentlich freigeben. Nach jeder Codeänderung erneut veröffentlichen.
+3. File > Invite early testers, Freund auswählen, Invite. Roblox verlangt dafür eventuell eine Altersprüfung.
+4. Beide starten das Spiel über Roblox, nicht über Studio. Das veröffentlichte Spiel beginnt mit einem neuen Spielstand, weil Studio getrennt speichert.
+
 ### Automatische Tests
 Im Projektordner, Studio wird nicht gebraucht:
 ```powershell
@@ -89,13 +96,17 @@ Speichern, Laden und Sitzungsende:
 ```powershell
 lune run tests/session
 ```
+Zwei Spieler spielen zufällig, eine Buchführung prüft Sand, Gold und Geld:
+```powershell
+lune run tests/coop
+```
 Balancing-Simulation für 1 und 4 Spieler:
 ```powershell
 lune run tests/simulate
 ```
 Aussehen, Bedienung und echtes Netzwerk deckt das nicht ab, das muss in Studio getestet werden.
 
-Alle vier enden mit Fehlercode 1, wenn etwas nicht stimmt.
+Alle fünf enden mit Fehlercode 1, wenn etwas nicht stimmt.
 
 Typprüfung (einmalig vorher `lune setup` ausführen):
 ```powershell

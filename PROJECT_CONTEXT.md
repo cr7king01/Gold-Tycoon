@@ -1,6 +1,6 @@
 # Projektkontext
 
-Stand: M5 gebaut, wartet auf Studio-Test und Freigabe.
+Stand: M6 läuft. M2 bis M5 vom Nutzer in Studio bestätigt, der Test mit zwei echten Konten steht aus.
 
 ## Geplante Struktur
 
@@ -36,7 +36,7 @@ src/server             -> ServerScriptService.Server
   SaveService          DataStore, Sperre, Wiederholung
 src/client             -> StarterPlayerScripts.Client
   Main.client, Hud, Shop
-tests                  Lune: run (Logik), server (Server und Client mit Attrappe aus mock), session (Speichern), simulate (Balancing)
+tests                  Lune: run (Logik), server (Server und Client mit Attrappe aus mock), session (Speichern), coop (Zufallstest mit Buchführung), simulate (Balancing)
 ```
 
 Server-Module werden bei wachsendem Umfang ergänzt; neue Anlagen kommen als weitere Schritte in `Production`.
@@ -87,6 +87,7 @@ Spieler: { schemaVersion, savedAt, lock = { sessionId, expiresAt }?,
 - Lässt sich die Welt nicht laden, wird in der Sitzung gar nichts geladen oder gespeichert. Das HUD zeigt eine Warnung.
 - Gespeichert wird alle 60 s, nach Käufen frühestens nach 10 s, beim Verlassen und in `BindToClose`. Die Sperre gilt 300 s ab dem letzten Speichern.
 - Letztes Speichern mit 4 Wiederholungen (15 s). Automatisches Speichern versucht es einmal pro Durchlauf.
+- Je Spielstand läuft auf einem Server nur eine Nutzung gleichzeitig (`inUse` in SaveService). Schneller Wiederbeitritt wartet auf das alte Speichern.
 - Verlorene Sperre: Der Server schreibt nicht mehr und schickt die Betroffenen weg.
 - Schemaänderung: `SaveSchema.VERSION` erhöhen und Migration eintragen.
 
@@ -122,4 +123,4 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 
 ## Nächster Schritt
 
-Test mit echtem Datenspeicher und Freigabe M5, danach M6: Test mit 2 echten Konten, Fehlerbehebung.
+Ergebnis des Tests mit zwei echten Konten auswerten, Fehler beheben, Version 1 abschließen.

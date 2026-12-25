@@ -13,6 +13,7 @@ local SaveService = {}
 
 -- Ein geladener und gesperrter Spielstand
 export type Record = {
+	id: string, -- Art und UserId
 	store: DataStore,
 	userId: number,
 	isBusy: boolean,
@@ -22,6 +23,10 @@ export type LoadError = SaveSchema.LoadError | "unavailable"
 export type SaveResult = "ok" | "lockLost" | "failed"
 
 local sessionId = HttpService:GenerateGUID(false)
+
+-- Spielstände, die dieser Server gerade lädt, benutzt oder ein letztes Mal speichert.
+-- Kommt ein Spieler sofort zurück, wartet das neue Laden, bis das alte Speichern fertig ist.
+local inUse: { [string]: boolean } = {}
 
 local function getKey(userId: number): string
 	return tostring(userId)
@@ -37,7 +42,7 @@ local function isPermanent(err: string): boolean
 	return string.find(err, "StudioAccessToApisNotAllowed", 1, true) ~= nil or string.find(err, "403:", 1, true) ~= nil
 end
 
-function SaveService.open(kind: SaveSchema.Kind, userId: number): (Record?, SaveSchema.Loaded?, LoadError?)
+local function load(kind: SaveSchema.Kind, userId: number, id: string): (Record?, SaveSchema.Loaded?, LoadError?)
 	local name = if kind == "world" then SaveConfig.storeNames.world else SaveConfig.storeNames.player
 	if RunService:IsStudio() then
 		name ..= SaveConfig.studioSuffix
@@ -76,7 +81,7 @@ function SaveService.open(kind: SaveSchema.Kind, userId: number): (Record?, Save
 				return nil, nil, "unavailable"
 			end
 		elseif loaded then
-			return { store = store, userId = userId, isBusy = false, isFailing = false }, loaded, nil
+			return { id = id, store = store, userId = userId, isBusy = false, isFailing = false }, loaded, nil
 		elseif loadError == "locked" then
 			lockedCount += 1
 			delay = SaveConfig.lockedDelays[lockedCount]
@@ -89,6 +94,19 @@ function SaveService.open(kind: SaveSchema.Kind, userId: number): (Record?, Save
 		end
 		task.wait(delay)
 	end
+end
+
+function SaveService.open(kind: SaveSchema.Kind, userId: number): (Record?, SaveSchema.Loaded?, LoadError?)
+	local id = `{kind}_{userId}`
+	while inUse[id] do
+		task.wait(0.1)
+	end
+	inUse[id] = true
+	local record, loaded, loadError = load(kind, userId, id)
+	if record == nil then
+		inUse[id] = nil
+	end
+	return record, loaded, loadError
 end
 
 -- Automatisches Speichern versucht es einmal, der nächste Durchlauf folgt ohnehin.
@@ -106,16 +124,24 @@ function SaveService.save(record: Record, data: any, isFinal: boolean): SaveResu
 
 	local result: SaveResult = "failed"
 	local attempt = 0
+	local lastAttemptAt: number? = nil
 	while true do
 		local written = false
+		local previousAttemptAt = lastAttemptAt
 		local ok, err = pcall(function()
 			record.store:UpdateAsync(getKey(record.userId), function(raw: any)
-				local envelope =
-					SaveSchema.write(raw, sessionId, snapshot, os.time(), SaveConfig.lockDuration, isFinal)
-				written = envelope ~= nil
+				local now = os.time()
+				local envelope = SaveSchema.write(raw, sessionId, snapshot, now, SaveConfig.lockDuration, isFinal)
 				if envelope == nil then
+					-- Hat schon der vorige Versuch geschrieben und nur seine Antwort ging verloren?
+					written = previousAttemptAt ~= nil
+						and type(raw) == "table"
+						and raw.lock == nil
+						and raw.savedAt == previousAttemptAt
 					return nil
 				end
+				written = true
+				lastAttemptAt = now
 				return envelope, getUserIds(record.userId)
 			end)
 		end)
@@ -134,6 +160,9 @@ function SaveService.save(record: Record, data: any, isFinal: boolean): SaveResu
 
 	record.isFailing = result ~= "ok"
 	record.isBusy = false
+	if isFinal or result == "lockLost" then
+		inUse[record.id] = nil
+	end
 	return result
 end
 

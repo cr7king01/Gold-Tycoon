@@ -371,7 +371,8 @@ end
 
 local userIdCount = 0
 
-function mock.createPlayer(point)
+-- userId angeben, wenn dasselbe Konto neu beitritt
+function mock.createPlayer(point, userId)
 	local root = {
 		Position = roblox.Vector3.new(point.x, 3, point.z),
 		IsA = function()
@@ -380,9 +381,12 @@ function mock.createPlayer(point)
 	}
 	local humanoid = { Health = 100 }
 	local playerGui = wrap(roblox.Instance.new("Folder"))
-	userIdCount += 1
+	if userId == nil then
+		userIdCount += 1
+		userId = userIdCount
+	end
 	return {
-		UserId = userIdCount,
+		UserId = userId,
 		root = root,
 		playerGui = playerGui,
 		WaitForChild = function()
