@@ -1,6 +1,6 @@
 # Projektkontext
 
-Stand: M6 läuft. M2 bis M5 vom Nutzer in Studio bestätigt, der Test mit zwei echten Konten steht aus.
+Stand: Version 1 fertig (M0 bis M6). Vom Nutzer in Studio und mit zwei echten Konten bestätigt.
 
 ## Geplante Struktur
 
@@ -123,4 +123,4 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 
 ## Nächster Schritt
 
-Ergebnis des Tests mit zwei echten Konten auswerten, Fehler beheben, Version 1 abschließen.
+Umfang von Version 2 mit dem Nutzer festlegen. Empfehlung: zuerst Lobby mit reservierten Servern je Welt, weil sie Voraussetzung für eine Veröffentlichung ist.

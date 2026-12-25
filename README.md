@@ -4,7 +4,7 @@ Incremental-/Tycoon-Spiel für Roblox, solo oder im Koop bis 4 Spieler. Ein Astr
 
 ## Stand
 
-M6 läuft: Speichern ist in Studio bestätigt, der Test mit zwei echten Konten steht aus. Spielbar: Sand sammeln, in die Siebanlage füllen, Gold verkaufen (Taste E), im Menü "Upgrades" vier Upgrades und die Sammelmaschine kaufen. Der Spielstand wird automatisch gespeichert, Maschine und Sieb arbeiten offline bis zu 8 Stunden mit 20 % Leistung weiter.
+Version 1 ist fertig (M0 bis M6), auch mit zwei echten Konten getestet. Bis es eine Lobby gibt, nicht öffentlich freigeben: Fremde würden sonst in deiner Welt landen. Spielbar: Sand sammeln, in die Siebanlage füllen, Gold verkaufen (Taste E), im Menü "Upgrades" vier Upgrades und die Sammelmaschine kaufen. Der Spielstand wird automatisch gespeichert, Maschine und Sieb arbeiten offline bis zu 8 Stunden mit 20 % Leistung weiter.
 
 ## Einrichtung unter Windows
 
