@@ -1,1 +1,103 @@
-# Gold-Tycoon
+# Gold-Tycoon (Arbeitstitel)
+
+Incremental-/Tycoon-Spiel für Roblox, solo oder im Koop bis 4 Spieler. Ein Astronaut gewinnt in der Wüste Gold aus Sand und automatisiert die Produktion Schritt für Schritt.
+
+## Stand
+
+M1 fertig: Config, reine Spiellogik, automatische Tests, Balancing-Simulation. In Studio ist noch nichts spielbar, das beginnt mit M2.
+
+## Einrichtung unter Windows
+
+Repository: https://github.com/cr7king01/Gold-Tycoon
+
+### 1. Roblox Studio
+1. Auf https://create.roblox.com anmelden, Studio herunterladen, `RobloxStudio.exe` ausführen.
+2. Studio starten und anmelden.
+
+### 2. Git und VS Code
+1. Git von https://git-scm.com installieren, Vorgaben übernehmen.
+2. Optional: VS Code von https://code.visualstudio.com, um Dateien anzusehen.
+
+### 3. Rokit (installiert Rojo und Testwerkzeuge)
+1. Startmenü, "PowerShell" eingeben, öffnen (nicht als Administrator).
+2. Ausführen:
+   ```powershell
+   Invoke-RestMethod https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | Invoke-Expression
+   ```
+3. PowerShell schließen und neu öffnen.
+
+### 4. Projekt holen
+1. Projekt herunterladen:
+   ```powershell
+   git clone https://github.com/cr7king01/Gold-Tycoon.git "$HOME\gold-tycoon"
+   ```
+2. In den Ordner wechseln:
+   ```powershell
+   cd "$HOME\gold-tycoon"
+   ```
+3. Werkzeuge installieren, Rückfragen zum Vertrauen der drei Werkzeuge bestätigen:
+   ```powershell
+   rokit install
+   ```
+4. Prüfen, erwartet wird `Rojo 7.8.1`:
+   ```powershell
+   rojo --version
+   ```
+5. Studio schließen, dann das Studio-Plugin installieren:
+   ```powershell
+   rojo plugin install
+   ```
+
+### 5. Place anlegen
+1. Studio öffnen, neuen Place aus der Vorlage "Baseplate" erstellen.
+2. Im Explorer unter `Workspace` die Objekte `Baseplate` und `SpawnLocation` löschen. Ab M2 baut der Code die Karte.
+3. File > Publish, Namen eintragen, speichern. Das Spiel danach nicht öffentlich freigeben.
+4. Erst für M5 nötig: File > Experience Settings > Security > "Enable Studio Access to API Services" einschalten, Save. Laut Roblox nur für Testversionen, nicht für ein Live-Spiel.
+5. Maximale Spielerzahl auf 4 setzen: im Creator Dashboard (https://create.roblox.com/dashboard/creations) in den Einstellungen des Place. Die genaue Menübezeichnung ist nicht verifiziert.
+
+## Start
+
+1. PowerShell im Projektordner:
+   ```powershell
+   rojo serve
+   ```
+   Fenster offen lassen.
+2. In Studio den Place öffnen, Plugin "Rojo" öffnen, Connect.
+3. Im Auswahlmenü neben Play "Test" wählen, Play klicken.
+
+Code nur in den Dateien ändern, nicht in Studio. Rojo überschreibt Änderungen in Studio.
+
+## Testen
+
+### Zwei Spieler in Studio
+1. Im Auswahlmenü neben Play "Server & Clients" wählen, 2 Clients einstellen.
+2. Play oder F7. Es öffnen sich ein Serverfenster und zwei Spielerfenster.
+3. Beenden mit "End Session".
+
+Die Testspieler sind keine echten Konten (nach Forenberichten negative UserIds). Echtes Speichern und Beitreten muss zusätzlich mit zwei Konten im veröffentlichten, nicht öffentlichen Spiel geprüft werden.
+
+### Automatische Tests
+Im Projektordner, Studio wird nicht gebraucht:
+```powershell
+lune run tests/run
+```
+Balancing-Simulation für 1 und 4 Spieler:
+```powershell
+lune run tests/simulate
+```
+Beide enden mit Fehlercode 1, wenn etwas nicht stimmt.
+
+Typprüfung (einmalig vorher `lune setup` ausführen):
+```powershell
+luau-lsp analyze --platform=standard --base-luaurc .luaurc src/shared tests
+```
+
+## Werkzeuge
+
+| Werkzeug | Version | Zweck |
+|---|---|---|
+| Rojo | 7.8.1 | Dateien nach Studio synchronisieren |
+| Lune | 0.11.2 | Tests und Simulation außerhalb von Studio |
+| luau-lsp | 1.71.0 | Prüfung der `--!strict`-Typen |
+
+Weitere Dokumente: `PROJECT_CONTEXT.md` (Architektur), `CLAUDE.md` (Regeln).
