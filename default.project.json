@@ -6,6 +6,7 @@
       "Shared": { "$path": "src/shared" },
       "Remotes": {
         "$className": "Folder",
+        "$ignoreUnknownInstances": false,
         "StateSync": { "$className": "RemoteEvent" },
         "Notify": { "$className": "RemoteEvent" },
         "RequestPurchase": { "$className": "RemoteEvent" },
@@ -13,7 +14,8 @@
       }
     },
     "ServerScriptService": {
-      "Server": { "$path": "src/server" }
+      "Server": { "$path": "src/server" },
+      "Common": { "$path": "src/common" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {

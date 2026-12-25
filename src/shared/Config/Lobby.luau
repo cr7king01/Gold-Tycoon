@@ -21,7 +21,16 @@ return {
 
 	teleportAttempts = 3,
 	teleportRetryDelay = 2,
-	-- Ist ein Spieler danach noch da, wird er mit Hinweis getrennt.
+	teleportFloodDelay = 15, -- wenn Roblox zu viele Teleports meldet
+	-- Ist ein Spieler danach noch da, gilt der Teleport als gescheitert.
 	teleportTimeout = 25,
 	closedCooldown = 1,
+
+	-- Lobby
+	travelCooldown = 1,
+	friendWorldsCooldown = 3,
+	friendWorldsInterval = 30, -- so lange hält Roblox die Liste der Freunde vor
+	maxFriendLookups = 20,
+	platformSize = 60,
+	wallHeight = 5,
 }

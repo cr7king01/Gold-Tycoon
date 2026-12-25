@@ -12,7 +12,7 @@
 - Nur Assets mit geklärten Rechten, keine ungeprüften Toolbox-Modelle mit Skripten.
 
 ## Technik
-- Luau `--!strict`, Rojo. `src/server`, `src/client`, `src/shared`, `tests`.
+- Luau `--!strict`, Rojo. Welt: `src/server`, `src/client`. Lobby: `src/lobby`. Gemeinsam: `src/shared`, `src/common` (nur Server). Dazu `tests`.
 - Spiellogik als reine Module in `src/shared`, ohne Roblox-Dienste.
 - Balancing-Werte nur in Config-Modulen.
 - Produktion: Servertick 1x/s mit aggregierten Werten, unabhängig von der Darstellung.

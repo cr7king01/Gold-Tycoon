@@ -1,66 +1,46 @@
 --!strict
--- Verbindung des Weltservers zum Verzeichnis im MemoryStore.
--- Nur auf reservierten Servern aktiv. Ein Ausfall stört das Spiel nicht, nur neue Beitritte.
+-- Eintrag dieses Weltservers im Verzeichnis. Ein Ausfall stört das Spiel nicht, nur neue Beitritte.
 
-local MemoryStoreService = game:GetService("MemoryStoreService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
 
-local Directory = require(ReplicatedStorage.Shared.Logic.Directory)
-local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local DirectoryStore = require(ServerScriptService.Common.DirectoryStore)
 
 local DirectoryService = {}
 
-local serverId = game.PrivateServerId
-local isActive = serverId ~= "" and game.PrivateServerOwnerId == 0
+-- nil: kein reservierter Server
+local serverId: string? = nil
+
+-- Stellt fest, ob dies ein reservierter Server ist.
+function DirectoryService.start(firstPlayer: Player)
+	if RunService:IsStudio() then
+		-- In Studio ist PrivateServerId leer oder weicht ab. Die Lobby schickt die ID dort als Teleportdaten mit.
+		local data: any = firstPlayer:GetJoinData().TeleportData
+		if type(data) == "table" and type(data.serverId) == "string" then
+			serverId = data.serverId
+		end
+	elseif game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0 then
+		serverId = game.PrivateServerId
+	end
+end
 
 function DirectoryService.isActive(): boolean
-	return isActive
+	return serverId ~= nil
 end
 
--- Besitzer dieses reservierten Servers. nil, wenn er sich nicht ermitteln lässt.
 function DirectoryService.findOwner(): number?
-	local attempt = 0
-	while true do
-		local ok, value = pcall(function(): any
-			return MemoryStoreService:GetHashMap(Lobby.serverMapName):GetAsync(serverId)
-		end)
-		if ok then
-			return if type(value) == "number" then value else nil
-		end
-		warn(`Besitzer nicht abrufbar: {value}`)
-		attempt += 1
-		local delay = Lobby.lookupDelays[attempt]
-		if delay == nil then
-			return nil
-		end
-		task.wait(delay)
-	end
-end
-
-local function update(ownerId: number, transform: (raw: any) -> Directory.Entry?)
-	local ok, err = pcall(function()
-		MemoryStoreService
-			:GetHashMap(Lobby.worldMapName)
-			:UpdateAsync(tostring(ownerId), transform, Lobby.entryLifetime)
-	end)
-	if not ok then
-		warn(`Verzeichnis nicht aktualisiert: {err}`)
-	end
+	return if serverId then DirectoryStore.findOwner(serverId) else nil
 end
 
 function DirectoryService.publish(ownerId: number, playerCount: number, isClosed: boolean)
-	if isActive then
-		update(ownerId, function(raw)
-			return Directory.heartbeat(raw, serverId, playerCount, isClosed, os.time())
-		end)
+	if serverId then
+		DirectoryStore.publish(ownerId, serverId, playerCount, isClosed)
 	end
 end
 
 function DirectoryService.finish(ownerId: number)
-	if isActive then
-		update(ownerId, function(raw)
-			return Directory.finish(raw, serverId, os.time())
-		end)
+	if serverId then
+		DirectoryStore.finish(ownerId, serverId)
 	end
 end
 

@@ -75,7 +75,7 @@ local function node(path)
 end
 
 -- now: Sekunden seit Start (os.clock), epoch + now: Uhrzeit (os.time)
-local mock = { now = 0, epoch = 1_000_000, warnings = {} }
+local mock = { now = 0, epoch = 1_000_000, warnings = {}, isStudio = false }
 
 -- Kleiner Scheduler mit eigener Uhr, damit Wartezeiten sofort vergehen
 local queue = {}
@@ -187,6 +187,11 @@ local function createHashMap(name)
 			assert(not mock.memory.fail, "MemoryStore ausgefallen")
 			return get(key)
 		end,
+		SetAsync = function(self, key, value, expiration)
+			self:UpdateAsync(key, function()
+				return value
+			end, expiration)
+		end,
 		UpdateAsync = function(_, key, transform, expiration)
 			assert(not mock.memory.fail, "MemoryStore ausgefallen")
 			local new = transform(get(key))
@@ -199,7 +204,7 @@ end
 mock.getHashMap = createHashMap
 
 -- failCalls: so viele Aufrufe werfen Fehler; failInit: so viele Teleports brechen danach ab; stuck: niemand kommt an
-mock.teleport = { failCalls = 0, failInit = 0, stuck = false, log = {} }
+mock.teleport = { failCalls = 0, failInit = 0, failReason = "Failure", stuck = false, log = {} }
 
 local guidCount = 0
 
@@ -224,9 +229,10 @@ local function createRealm(server, player)
 		ReplicatedStorage = replicatedStorage,
 		RunService = {
 			IsStudio = function()
-				return false
+				return mock.isStudio
 			end,
 		},
+		ServerScriptService = { Common = node("common") },
 		HttpService = {
 			GenerateGUID = function()
 				guidCount += 1
@@ -240,6 +246,9 @@ local function createRealm(server, player)
 		},
 		TeleportService = {
 			TeleportInitFailed = server.teleportInitFailed,
+			GetLocalPlayerTeleportData = function()
+				return player.teleportData
+			end,
 			TeleportAsync = function(_, placeId, players, options)
 				local control = mock.teleport
 				if control.failCalls > 0 then
@@ -247,11 +256,12 @@ local function createRealm(server, player)
 					error("Teleport nicht möglich", 0)
 				end
 				for _, target in players do
-					table.insert(control.log, { placeId = placeId, player = target, data = options.data })
+					table.insert(control.log, { placeId = placeId, player = target, data = options.data, serverId = options.ReservedServerId })
 					if control.failInit > 0 then
 						control.failInit -= 1
+						local reason = control.failReason
 						schedule(mock.now + 0.5, coroutine.create(function()
-							server.teleportInitFailed:Fire(target, { Name = "Failure" }, "Attrappe")
+							server.teleportInitFailed:Fire(target, { Name = reason }, "Attrappe")
 						end))
 					elseif not control.stuck then
 						schedule(mock.now + 1, coroutine.create(server.leave), target)
@@ -272,6 +282,7 @@ local function createRealm(server, player)
 		if loaded[path] == nil then
 			local environment = {
 				game = {
+					PlaceId = server.placeId,
 					PrivateServerId = server.privateServerId,
 					PrivateServerOwnerId = 0,
 					GetService = function(_, name)
@@ -344,7 +355,9 @@ end
 
 -- Ein Spielserver. start() führt den echten Servercode aus.
 -- privateServerId angeben für einen reservierten Server
-function mock.createServer(privateServerId)
+-- isLobby: Code aus src/lobby statt aus src
+function mock.createServer(privateServerId, isLobby)
+	local root = if isLobby then "lobby/" else ""
 	local server = {
 		players = {},
 		playerAdded = createSignal(),
@@ -352,11 +365,12 @@ function mock.createServer(privateServerId)
 		closeCallbacks = {},
 		teleportInitFailed = createSignal(),
 		privateServerId = privateServerId or "",
+		placeId = 0,
 		sent = {},
 		hasCrashed = false,
 	}
 	local serverSignals = {}
-	for _, name in { "StateSync", "Notify", "RequestPurchase", "RequestSetClosed" } do
+	for _, name in { "StateSync", "Notify", "RequestPurchase", "RequestSetClosed", "TravelStatus", "FriendWorlds", "RequestOwnWorld", "RequestFriendWorlds", "RequestJoin" } do
 		serverSignals[name] = createSignal()
 	end
 	local clientSignals = {}
@@ -395,7 +409,7 @@ function mock.createServer(privateServerId)
 	server.load, server.instances = realm.load, realm.instances
 
 	function server.start()
-		spawn(realm.load, "server/Main")
+		spawn(realm.load, `{root}server/Main`)
 	end
 	function server.leave(player)
 		local index = table.find(server.players, player)
@@ -414,9 +428,13 @@ function mock.createServer(privateServerId)
 		table.insert(server.players, player)
 		server.playerAdded:Fire(player)
 	end
-	function server.createClient(player)
+	-- prepare(client): optional, läuft vor dem Clientcode
+	function server.createClient(player, prepare)
 		local client = createRealm(server, player)
-		client.load("client/Main")
+		if prepare then
+			prepare(client)
+		end
+		spawn(client.load, `{root}client/Main`)
 		return client
 	end
 	-- Normales Herunterfahren. Gibt eine Funktion zurück, die sagt, ob alles fertig ist.
@@ -453,6 +471,19 @@ function mock.createPlayer(point, userId)
 	end
 	return {
 		UserId = userId,
+		friends = {}, -- UserId -> true
+		onlineFriends = {}, -- wie GetFriendsOnlineAsync
+		IsFriendsWithAsync = function(self, id)
+			assert(not mock.friendsFail, "Freunde nicht erreichbar")
+			return self.friends[id] == true
+		end,
+		GetFriendsOnlineAsync = function(self)
+			assert(not mock.friendsFail, "Freunde nicht erreichbar")
+			return self.onlineFriends
+		end,
+		GetJoinData = function(self)
+			return { TeleportData = self.teleportData }
+		end,
 		root = root,
 		playerGui = playerGui,
 		WaitForChild = function()

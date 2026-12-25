@@ -17,6 +17,14 @@ return {
 		expect.equal(Guards.isCooldownOver(5, 5.4, 0.5), false)
 		expect.equal(Guards.isCooldownOver(5, 5.5, 0.5), true)
 	end,
+	["Liste von UserIds"] = function()
+		expect.equal(table.concat(Guards.readUserIds({ 5, 7, 5, -1 }, 20), ","), "5,7,-1")
+		expect.equal(table.concat(Guards.readUserIds({ 1, 2, 3, 4 }, 3), ","), "1,2,3", "gekürzt")
+		expect.equal(table.concat(Guards.readUserIds({ "1", 2.5, 0 / 0, math.huge, {}, 9 } :: any, 20), ","), "9")
+		for _, bad in { "text", 5, true, { a = 1 } } :: { any } do
+			expect.equal(#Guards.readUserIds(bad, 20), 0)
+		end
+	end,
 	["Felder liegen auf der Karte und überlappen sich nicht"] = function()
 		local limit = World.groundSize / 2 - World.fieldSize
 		for index, field in World.fields do

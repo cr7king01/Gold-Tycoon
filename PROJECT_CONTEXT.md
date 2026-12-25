@@ -1,11 +1,12 @@
 # Projektkontext
 
-Stand: Version 1 fertig (M0 bis M6), vom Nutzer in Studio und mit zwei echten Konten bestätigt. Version 2 (Lobby): L1 und L2 fertig, automatisch getestet, L2 vom Nutzer in Studio noch nicht bestätigt.
+Stand: Version 1 fertig (M0 bis M6), vom Nutzer in Studio und mit zwei echten Konten bestätigt. Version 2 (Lobby): L1 bis L3 gebaut und automatisch getestet. Schonfrist (L2) vom Nutzer in Studio bestätigt, L3 noch nicht. Place-IDs fehlen.
 
 ## Geplante Struktur
 
 ```
-default.project.json   Rojo-Zuordnung Dateien -> Studio
+default.project.json   Rojo-Zuordnung für den Place "Welt"
+lobby.project.json     Rojo-Zuordnung für den Place "Lobby"
 rokit.toml             feste Werkzeugversionen
 src/shared             -> ReplicatedStorage.Shared
   Config/Balance       alle Balancing-Werte
@@ -30,7 +31,7 @@ src/server             -> ServerScriptService.Server
   Main.server          Startreihenfolge und Tick
   MapBuilder           baut die Karte aus Parts
   SessionService       Weltbesitzer, Laden, automatisches Speichern, Sitzungsende
-  DirectoryService     Weltserver <-> Verzeichnis im MemoryStore, nur auf reservierten Servern aktiv
+  DirectoryService     Eintrag dieses Servers im Verzeichnis, nur auf reservierten Servern aktiv
   ExitService          Rückkehr in die Lobby, sonst Trennung mit Hinweis
   WorldState           einziger Besitzer der gemeinsamen Daten
   StateSync            schickt den Anzeige-Zustand an die Clients
@@ -40,9 +41,14 @@ src/server             -> ServerScriptService.Server
   StationService       Siebanlage und Verkaufsstelle
   PurchaseService      Käufe von Upgrades und Maschine
   SaveService          DataStore, Sperre, Wiederholung
+src/common             -> ServerScriptService.Common, in beiden Places
+  DirectoryStore       alle Zugriffe auf den MemoryStore
+  Teleporter           Teleport mit Wiederholung und Zeitlimit
+src/lobby/server       -> ServerScriptService.Server im Place "Lobby": Main, LobbyMap, TravelService
+src/lobby/client       -> StarterPlayerScripts.Client im Place "Lobby": Main, Menu
 src/client             -> StarterPlayerScripts.Client
   Main.client, Hud, Shop
-tests                  Lune: run (Logik), server (Server und Client mit Attrappe aus mock), session (Speichern), world (Weltserver und Schonfrist), coop (Zufallstest mit Buchführung), simulate (Balancing)
+tests                  Lune: run (Logik), server (Server und Client mit Attrappe aus mock), session (Speichern), world (Weltserver und Schonfrist), lobby (Lobby und Weg in die Welt), coop (Zufallstest mit Buchführung), simulate (Balancing)
 ```
 
 Server-Module werden bei wachsendem Umfang ergänzt; neue Anlagen kommen als weitere Schritte in `Production`.
@@ -64,6 +70,10 @@ Remotes sind in `default.project.json` angelegt. Gekauft werden kann von überal
 | ProximityPrompt Verkauf | Spieler -> Server | keiner | Distanz, Abklingzeit, Gold vorhanden |
 | RequestPurchase | Client -> Server | itemId | Typ, bekannte ID, Abklingzeit, Maximalstufe, Kosten |
 | RequestSetClosed | Client -> Server | true/false | Typ, nur Besitzer, reservierter Server, Abklingzeit |
+| RequestOwnWorld (Lobby) | Client -> Server | keiner | Abklingzeit, keine laufende Reise |
+| RequestJoin (Lobby) | Client -> Server | UserId des Besitzers | Typ, Abklingzeit, Freundschaft, offen, Platz frei |
+| RequestFriendWorlds (Lobby) | Client -> Server | UserIds von Freunden, max. 20 | Typ, Abklingzeit, Freundschaft je ID |
+| TravelStatus, FriendWorlds (Lobby) | Server -> Client | Stand der Reise, laufende Welten ohne Server-ID | - |
 | StateSync | Server -> Client | Welt, eigene Daten, Angebote mit Preisen | - |
 | Notify | Server -> Client | Hinweis-ID, optional Betrag | - |
 
@@ -138,7 +148,7 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 - Sitzungsende: zurück in die Lobby teleportieren statt `Kick`. `Kick` bleibt als Ausweg, wenn der Teleport scheitert.
 - Einladung: `PromptGameInvite` mit Besitzer-ID als LaunchData; Eingeladene landen in der Lobby und werden von dort weitergeleitet.
 - Zugriff im Creator Dashboard: "Secure within universe only", damit niemand die Lobby umgeht.
-- Studio: `TeleportAsync` ist im Modus Test prüfbar, `PrivateServerId` ist dort aber immer leer. Nur in Studio soll der Besitzer deshalb aus Teleportdaten gelesen werden (kommt mit L3, bis dahin ist es der erste Spieler).
+- Studio: `TeleportAsync` ist im Modus Test prüfbar, `PrivateServerId` ist dort aber immer leer. Nur in Studio schickt die Lobby deshalb die Server-ID als Teleportdaten mit. Der Besitzer kommt auch dort aus dem Verzeichnis.
 - Etappen: L1 Logik und Tests, L2 Weltserver, L3 Lobby, L4 Einladungen und Test mit zwei Konten.
 - Entschieden: 3 Minuten Schonfrist, wenn der Besitzer fehlt und noch Gäste da sind. Beitreten dürfen nur Roblox-Freunde des Besitzers, dazu ein Schalter "Welt geschlossen". Lobby ist eine kleine Plattform mit Menü.
 - Eintrag je Besitzer: `{ serverId, phase, playerCount, isClosed, updatedAt }`. Phasen: starting, running, ending. Nur running nimmt Gäste an.
@@ -147,6 +157,10 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 - Der Platz des Besitzers zählt immer als belegt. Meldung alle 20 s und bei Änderungen, höchstens 1x/s.
 - Fällt das Verzeichnis aus, läuft die Sitzung weiter, nur Beitritte gehen nicht. Ist der Besitzer beim Start nicht zu finden, wird nichts geladen und alle gehen zurück.
 
+- Die Freundesliste (`GetFriendsOnlineAsync`) gibt es nur im Client. Er schlägt UserIds vor, der Server prüft jede. Ob `PlaceId` dort bei reservierten Servern den Welt-Place meldet, ist ungeprüft (Test in L4).
+- Ist eine Lobby eingetragen, nimmt ein Weltserver ohne Reservierung niemanden an und schickt alle in die Lobby.
+- `$ignoreUnknownInstances: false` bei Remotes entfernt Reste, wenn der alte Start-Place zur Lobby wird.
+
 ## Nächster Schritt
 
-Der Nutzer testet L2 in Studio, legt den Place "Welt" an und nennt beide Place-IDs. Danach L3: Lobby.
+Der Nutzer sieht sich das Menü in Studio an, legt den Place "Welt" an und nennt beide Place-IDs. Dann IDs in `Config/Places` eintragen, `servePlaceIds` in beiden Projektdateien setzen und L3 in Studio testen. Danach L4: Einladungen.

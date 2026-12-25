@@ -1,0 +1,27 @@
+{
+  "name": "gold-tycoon-lobby",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Remotes": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": false,
+        "TravelStatus": { "$className": "RemoteEvent" },
+        "FriendWorlds": { "$className": "RemoteEvent" },
+        "RequestOwnWorld": { "$className": "RemoteEvent" },
+        "RequestFriendWorlds": { "$className": "RemoteEvent" },
+        "RequestJoin": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/lobby/server" },
+      "Common": { "$path": "src/common" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/lobby/client" }
+      }
+    }
+  }
+}

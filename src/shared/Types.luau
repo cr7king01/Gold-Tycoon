@@ -75,4 +75,21 @@ export type NoticeId =
 	| "notEnoughMoney"
 	| "maxLevel"
 
+-- Lobby: Stand der Reise eines Spielers
+export type TravelStatus =
+	"traveling"
+	| "failed"
+	| "unavailable"
+	| "notSetUp"
+	| "notRunning"
+	| "notFriend"
+	| "closed"
+	| "full"
+-- Lobby: laufende Welt eines Freundes
+export type FriendWorld = {
+	ownerId: number,
+	playerCount: number,
+	status: "ok" | "closed" | "full",
+}
+
 return {}

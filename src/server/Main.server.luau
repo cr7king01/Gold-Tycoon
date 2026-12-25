@@ -1,7 +1,8 @@
 --!strict
 -- Startreihenfolge und Servertick.
 
-local ExitService = require(script.Parent.ExitService)
+local ServerScriptService = game:GetService("ServerScriptService")
+
 local FieldService = require(script.Parent.FieldService)
 local Interaction = require(script.Parent.Interaction)
 local MapBuilder = require(script.Parent.MapBuilder)
@@ -9,6 +10,7 @@ local PurchaseService = require(script.Parent.PurchaseService)
 local SessionService = require(script.Parent.SessionService)
 local StateSync = require(script.Parent.StateSync)
 local StationService = require(script.Parent.StationService)
+local Teleporter = require(ServerScriptService.Common.Teleporter)
 local WorldState = require(script.Parent.WorldState)
 
 local TICK_SECONDS = 1
@@ -18,7 +20,7 @@ Interaction.start()
 FieldService.start(map.fields)
 StationService.start(map)
 PurchaseService.start()
-ExitService.start()
+Teleporter.start()
 SessionService.start()
 
 -- Fester Takt: Verspätet sich ein Tick, werden die fehlenden nachgeholt.

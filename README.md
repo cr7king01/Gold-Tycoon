@@ -6,7 +6,7 @@ Incremental-/Tycoon-Spiel für Roblox, solo oder im Koop bis 4 Spieler. Ein Astr
 
 Version 1 ist fertig (M0 bis M6), auch mit zwei echten Konten getestet. Bis es eine Lobby gibt, nicht öffentlich freigeben: Fremde würden sonst in deiner Welt landen. Spielbar: Sand sammeln, in die Siebanlage füllen, Gold verkaufen (Taste E), im Menü "Upgrades" vier Upgrades und die Sammelmaschine kaufen. Der Spielstand wird automatisch gespeichert, Maschine und Sieb arbeiten offline bis zu 8 Stunden mit 20 % Leistung weiter.
 
-Version 2 (Lobby) ist in Arbeit: L1 (Logik) und L2 (Weltserver) sind fertig. Neu im Spiel: Geht der Besitzer, können Gäste noch 3 Minuten weiterspielen, danach endet die Sitzung. Die Rückkehr in die Lobby und der Knopf "Welt offen/geschlossen" werden erst mit L3 sichtbar.
+Version 2 (Lobby) ist in Arbeit: L1 (Logik), L2 (Weltserver) und L3 (Lobby mit Menü und Teleport) sind gebaut. L3 ist erst nutzbar, wenn beide Place-IDs eingetragen sind. Neu im Spiel: Geht der Besitzer, können Gäste noch 3 Minuten weiterspielen, danach endet die Sitzung. Die Rückkehr in die Lobby und der Knopf "Welt offen/geschlossen" wirken erst, wenn die Lobby läuft.
 
 Die IDs der beiden Places stehen in `src/shared/Config/Places.luau`. Solange dort 0 steht, werden Spieler am Sitzungsende wie bisher mit Hinweis getrennt.
 
@@ -69,6 +69,16 @@ Repository: https://github.com/cr7king01/Gold-Tycoon
 2. In Studio den Place öffnen, Plugin "Rojo" öffnen, Connect.
 3. Im Auswahlmenü neben Play "Test" wählen, Play klicken.
 
+### Zwei Places
+Das Spiel besteht aus zwei Places mit eigenem Projekt. Vor dem Verbinden immer den passenden Place öffnen, danach jeweils veröffentlichen.
+
+| Place | Befehl |
+|---|---|
+| Welt | `rojo serve` |
+| Lobby (Start-Place) | `rojo serve lobby.project.json` |
+
+Immer nur einen der beiden Befehle laufen lassen, vorher mit Strg+C beenden. Bis die Place-IDs eingetragen sind, verhindert nichts, dass Code im falschen Place landet.
+
 Code nur in den Dateien ändern, nicht in Studio. Rojo überschreibt Änderungen in Studio.
 
 ## Testen
@@ -104,6 +114,10 @@ Weltserver, Schonfrist und Rückkehr in die Lobby:
 ```powershell
 lune run tests/world
 ```
+Lobby, Beitritt und der ganze Weg bis in die Welt und zurück:
+```powershell
+lune run tests/lobby
+```
 Zwei Spieler spielen zufällig, eine Buchführung prüft Sand, Gold und Geld:
 ```powershell
 lune run tests/coop
@@ -114,7 +128,7 @@ lune run tests/simulate
 ```
 Aussehen, Bedienung und echtes Netzwerk deckt das nicht ab, das muss in Studio getestet werden.
 
-Alle sechs enden mit Fehlercode 1, wenn etwas nicht stimmt.
+Alle sieben enden mit Fehlercode 1, wenn etwas nicht stimmt.
 
 Typprüfung (einmalig vorher `lune setup` ausführen):
 ```powershell

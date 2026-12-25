@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local DirectoryService = require(script.Parent.DirectoryService)
 local ExitService = require(script.Parent.ExitService)
@@ -12,6 +13,7 @@ local Interaction = require(script.Parent.Interaction)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local Offline = require(ReplicatedStorage.Shared.Logic.Offline)
 local OwnerGrace = require(ReplicatedStorage.Shared.Logic.OwnerGrace)
+local Places = require(ReplicatedStorage.Shared.Config.Places)
 local PlayerState = require(script.Parent.PlayerState)
 local SaveConfig = require(ReplicatedStorage.Shared.Config.Save)
 local SaveService = require(script.Parent.SaveService)
@@ -28,6 +30,7 @@ type Session = {
 
 local OWNER_LEFT = "Der Besitzer der Welt hat das Spiel verlassen, die Sitzung ist beendet."
 local OWNER_UNKNOWN = "Diese Welt konnte nicht zugeordnet werden. Bitte versuche es noch einmal."
+local WORLD_FULL = "Diese Welt ist voll."
 local ALREADY_ENDED = "Diese Sitzung wurde gerade beendet. Bitte tritt neu bei."
 local LOCK_LOST = "Dein Spielstand wurde auf einem anderen Server geöffnet. Bitte tritt neu bei."
 local SAVED = " Der Fortschritt wurde gespeichert."
@@ -198,9 +201,20 @@ local function publish()
 	end
 end
 
+local function findOwner(firstPlayer: Player): number?
+	DirectoryService.start(firstPlayer)
+	if DirectoryService.isActive() then
+		return DirectoryService.findOwner()
+	elseif Places.lobby ~= 0 and not RunService:IsStudio() then
+		-- An der Lobby vorbei beigetreten: Fremde könnten sonst in derselben Welt landen.
+		return nil
+	end
+	return firstPlayer.UserId
+end
+
 local function startWorld(firstPlayer: Player)
 	pending += 1
-	ownerId = if DirectoryService.isActive() then DirectoryService.findOwner() else firstPlayer.UserId
+	ownerId = findOwner(firstPlayer)
 	pending -= 1
 	if ownerId then
 		loadWorld(ownerId)
@@ -230,9 +244,16 @@ local function onPlayerAdded(player: Player)
 	while not isWorldLoaded do
 		task.wait(0.1)
 	end
-	if sessions[player] == session and not isClosing then
-		loadPlayer(player, session)
+	if sessions[player] ~= session or isClosing then
+		return
 	end
+	-- Ein Platz bleibt für den Besitzer frei. Das Verzeichnis kann bei gleichzeitigen Beitritten hinterherhinken.
+	if player.UserId ~= ownerId and countGuests() >= Lobby.maxPlayersPerWorld then
+		closePlayer(player)
+		ExitService.send(player, WORLD_FULL)
+		return
+	end
+	loadPlayer(player, session)
 end
 
 local function onPlayerRemoving(player: Player)
