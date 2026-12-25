@@ -4,6 +4,7 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
 
 local SOURCE = "src/"
 
@@ -22,6 +23,8 @@ local function scan(folder)
 end
 scan("")
 
+-- Wie im Original läuft jeder Empfänger in einem eigenen Thread.
+local spawnHandler
 local function createSignal()
 	local signal = { handlers = {} }
 	function signal:Connect(handler)
@@ -29,7 +32,7 @@ local function createSignal()
 	end
 	function signal:Fire(...)
 		for _, handler in self.handlers do
-			handler(...)
+			spawnHandler(handler, ...)
 		end
 	end
 	return signal
@@ -71,68 +74,143 @@ local function node(path)
 	})
 end
 
-local mock = { now = 0, sent = {} }
+-- now: Sekunden seit Start (os.clock), epoch + now: Uhrzeit (os.time)
+local mock = { now = 0, epoch = 1_000_000, warnings = {} }
 
--- Verbindungen vom Server zum jeweiligen Client
-local clientSignals = {}
-local function clientSignal(player, name)
-	clientSignals[player] = clientSignals[player] or {}
-	clientSignals[player][name] = clientSignals[player][name] or createSignal()
-	return clientSignals[player][name]
+-- Kleiner Scheduler mit eigener Uhr, damit Wartezeiten sofort vergehen
+local queue = {}
+local order = 0
+local function schedule(at, thread, ...)
+	order += 1
+	local entry = { at = at, order = order, thread = thread, args = { ... }, server = nil }
+	table.insert(queue, entry)
+	return entry
 end
-local serverSignals = {}
-for _, name in { "StateSync", "Notify", "RequestPurchase" } do
-	serverSignals[name] = createSignal()
-end
-
-local function createRemotes(player)
-	local remotes = {}
-	for name, serverSignal in serverSignals do
-		remotes[name] = if player
-			then {
-				OnClientEvent = clientSignal(player, name),
-				FireServer = function(_, ...)
-					serverSignal:Fire(player, ...)
-				end,
-			}
-			else {
-				OnServerEvent = serverSignal,
-				FireClient = function(_, target, ...)
-					table.insert(mock.sent, { name = name, player = target, args = { ... } })
-					clientSignal(target, name):Fire(...)
-				end,
-			}
+local function resumeThread(thread, ...)
+	local ok, err = coroutine.resume(thread, ...)
+	if not ok then
+		error(debug.traceback(thread, tostring(err)), 0)
 	end
-	function remotes:WaitForChild(name)
-		return assert(self[name], name)
+end
+local function spawn(callback, ...)
+	local thread = coroutine.create(callback)
+	resumeThread(thread, ...)
+	return thread
+end
+spawnHandler = spawn
+
+-- Führt alles aus, was bis jetzt fällig ist.
+function mock.run()
+	while true do
+		local best
+		for index, entry in queue do
+			local other = best and queue[best]
+			if entry.at <= mock.now and (not other or entry.at < other.at or (entry.at == other.at and entry.order < other.order)) then
+				best = index
+			end
+		end
+		if not best then
+			return
+		end
+		local entry = table.remove(queue, best)
+		-- Abgestürzte Server führen nichts mehr aus.
+		if not (entry.server and entry.server.hasCrashed) then
+			resumeThread(entry.thread, table.unpack(entry.args))
+		end
 	end
-	return remotes
 end
 
-function mock.getRemotes(player)
-	return createRemotes(player)
+-- Lässt Zeit in kleinen Schritten vergehen.
+function mock.advance(seconds)
+	local target = mock.now + seconds
+	while mock.now < target do
+		mock.now = math.min(mock.now + 0.05, target)
+		mock.run()
+	end
 end
 
-mock.players = { PlayerAdded = createSignal(), PlayerRemoving = createSignal(), list = {} }
+-- Datenspeicher, den sich alle Server teilen. Werte gehen wie im Original als JSON hin und her.
+mock.stores = {}
+mock.dataStore = {
+	fail = false, -- true: jeder Aufruf schlägt fehl
+	failAfterWrite = 0, -- so viele Aufrufe schreiben, melden aber trotzdem einen Fehler
+	latency = 0,
+	calls = 0,
+	isPublished = true,
+}
+local function createStore(name)
+	mock.stores[name] = mock.stores[name] or {}
+	local values = mock.stores[name]
+	return {
+		UpdateAsync = function(_, key, transform)
+			local control = mock.dataStore
+			control.calls += 1
+			if control.latency > 0 then
+				schedule(mock.now + control.latency, coroutine.running())
+				coroutine.yield()
+			end
+			if control.fail then
+				error(if control.fail == true then "502: InternalError" else control.fail, 0)
+			end
+			local old = values[key] and serde.decode("json", values[key])
+			local new = transform(old)
+			if new ~= nil then
+				values[key] = serde.encode("json", new)
+			end
+			if control.failAfterWrite > 0 then
+				control.failAfterWrite -= 1
+				error("502: Antwort verloren", 0)
+			end
+		end,
+	}
+end
+function mock.read(store, key)
+	local value = mock.stores[store] and mock.stores[store][tostring(key)]
+	return value and serde.decode("json", value)
+end
+function mock.write(store, key, value)
+	mock.stores[store] = mock.stores[store] or {}
+	mock.stores[store][tostring(key)] = serde.encode("json", value)
+end
 
--- Eigene Welt für Server (player = nil) oder einen Client: eigene Modulinstanzen, eigene Objekte.
-function mock.createRealm(player)
-	local realm = { instances = {}, delayed = {} }
-	local replicatedStorage = { Shared = node("shared"), Remotes = createRemotes(player) }
+local guidCount = 0
+
+-- Eigene Modulinstanzen und Objekte für einen Server oder einen Client
+local function createRealm(server, player)
+	local realm = { instances = {} }
+	local remotes = server.createRemotes(player)
+	local replicatedStorage = { Shared = node("shared"), Remotes = remotes }
 	function replicatedStorage:WaitForChild(name)
 		return assert(self[name], name)
 	end
 	local services = {
 		Players = {
-			PlayerAdded = mock.players.PlayerAdded,
-			PlayerRemoving = mock.players.PlayerRemoving,
+			PlayerAdded = server.playerAdded,
+			PlayerRemoving = server.playerRemoving,
 			LocalPlayer = player,
 			GetPlayers = function()
-				return mock.players.list
+				return table.clone(server.players)
 			end,
 		},
 		Workspace = wrap(roblox.Instance.new("Folder")),
 		ReplicatedStorage = replicatedStorage,
+		RunService = {
+			IsStudio = function()
+				return false
+			end,
+		},
+		HttpService = {
+			GenerateGUID = function()
+				guidCount += 1
+				return `guid-{guidCount}`
+			end,
+		},
+		DataStoreService = {
+			GetDataStore = function(_, name)
+				assert(mock.dataStore.isPublished, "You must publish this place to the web to access DataStore.")
+				return createStore(name)
+			end,
+		},
 	}
 
 	local loaded = {}
@@ -142,6 +220,9 @@ function mock.createRealm(player)
 				game = {
 					GetService = function(_, name)
 						return assert(services[name], name)
+					end,
+					BindToClose = function(_, callback)
+						table.insert(server.closeCallbacks, callback)
 					end,
 				},
 				script = node(path),
@@ -156,13 +237,26 @@ function mock.createRealm(player)
 					clock = function()
 						return mock.now
 					end,
-				},
-				task = {
-					wait = coroutine.yield,
-					delay = function(_, callback)
-						table.insert(realm.delayed, callback)
+					time = function()
+						return math.floor(mock.epoch + mock.now)
 					end,
 				},
+				task = {
+					wait = function(seconds)
+						local start = mock.now
+						schedule(mock.now + math.max(seconds or 0, 0), coroutine.running()).server = server
+						coroutine.yield()
+						return mock.now - start
+					end,
+					delay = function(seconds, callback, ...)
+						schedule(mock.now + seconds, coroutine.create(callback), ...)
+					end,
+					spawn = spawn,
+				},
+				warn = function(message)
+					table.insert(mock.warnings, message)
+				end,
+				typeof = typeof,
 				require = function(target)
 					if type(target) == "table" then
 						return realm.load(target.path)
@@ -177,7 +271,6 @@ function mock.createRealm(player)
 			for _, name in { "Vector3", "Vector2", "UDim2", "Color3", "Enum" } do
 				environment[name] = roblox[name]
 			end
-			environment.typeof = typeof
 			local source = assert(sources[path], `Modul fehlt: {path}`)
 			loaded[path] = luau.load(source, { debugName = path, environment = environment })() or true
 		end
@@ -185,6 +278,98 @@ function mock.createRealm(player)
 	end
 	return realm
 end
+
+-- Ein Spielserver. start() führt den echten Servercode aus.
+function mock.createServer()
+	local server = {
+		players = {},
+		playerAdded = createSignal(),
+		playerRemoving = createSignal(),
+		closeCallbacks = {},
+		sent = {},
+		hasCrashed = false,
+	}
+	local serverSignals = {}
+	for _, name in { "StateSync", "Notify", "RequestPurchase" } do
+		serverSignals[name] = createSignal()
+	end
+	local clientSignals = {}
+	local function clientSignal(player, name)
+		clientSignals[player] = clientSignals[player] or {}
+		clientSignals[player][name] = clientSignals[player][name] or createSignal()
+		return clientSignals[player][name]
+	end
+
+	-- player = nil: Sicht des Servers
+	function server.createRemotes(player)
+		local remotes = {}
+		for name, serverSignal in serverSignals do
+			remotes[name] = if player
+				then {
+					OnClientEvent = clientSignal(player, name),
+					FireServer = function(_, ...)
+						serverSignal:Fire(player, ...)
+					end,
+				}
+				else {
+					OnServerEvent = serverSignal,
+					FireClient = function(_, target, ...)
+						table.insert(server.sent, { name = name, player = target, args = { ... } })
+						clientSignal(target, name):Fire(...)
+					end,
+				}
+		end
+		function remotes:WaitForChild(name)
+			return assert(self[name], name)
+		end
+		return remotes
+	end
+
+	local realm = createRealm(server, nil)
+	server.load, server.instances = realm.load, realm.instances
+
+	function server.start()
+		spawn(realm.load, "server/Main")
+	end
+	function server.leave(player)
+		local index = table.find(server.players, player)
+		if index then
+			table.remove(server.players, index)
+			server.playerRemoving:Fire(player)
+		end
+	end
+	function server.join(player)
+		player.kickMessage = nil
+		player.Kick = function(_, message)
+			player.kickMessage = message
+			-- Wie im Original folgt PlayerRemoving erst nach dem Aufruf.
+			schedule(mock.now, coroutine.create(server.leave), player)
+		end
+		table.insert(server.players, player)
+		server.playerAdded:Fire(player)
+	end
+	function server.createClient(player)
+		local client = createRealm(server, player)
+		client.load("client/Main")
+		return client
+	end
+	-- Normales Herunterfahren. Gibt eine Funktion zurück, die sagt, ob alles fertig ist.
+	function server.close()
+		local open = #server.closeCallbacks
+		for _, callback in server.closeCallbacks do
+			spawn(function()
+				callback()
+				open -= 1
+			end)
+		end
+		return function()
+			return open == 0
+		end
+	end
+	return server
+end
+
+local userIdCount = 0
 
 function mock.createPlayer(point)
 	local root = {
@@ -195,7 +380,9 @@ function mock.createPlayer(point)
 	}
 	local humanoid = { Health = 100 }
 	local playerGui = wrap(roblox.Instance.new("Folder"))
+	userIdCount += 1
 	return {
+		UserId = userIdCount,
 		root = root,
 		playerGui = playerGui,
 		WaitForChild = function()

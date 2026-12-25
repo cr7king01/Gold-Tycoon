@@ -11,6 +11,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local Hud = {}
 
 local NOTICE_SECONDS = 2
+local OFFLINE_NOTICE_SECONDS = 8
 local NOTICE_TEXTS: { [Types.NoticeId]: string } = {
 	inventoryFull = "Inventar voll. Bring den Sand zur Siebanlage.",
 	inventoryEmpty = "Du hast keinen Sand dabei",
@@ -25,6 +26,12 @@ local NOTICE_TEXTS: { [Types.NoticeId]: string } = {
 local BOTTLENECK_TEXTS: { [Types.Bottleneck]: string } = {
 	sieve = "Sieb zu langsam",
 	sand = "zu wenig Sand",
+}
+local SAVE_TEXTS: { [Types.SaveStatus]: string } = {
+	ok = "",
+	retrying = "Speichern gerade nicht möglich, neuer Versuch läuft",
+	locked = "Der Spielstand ist noch auf einem anderen Server aktiv.\nHier wird nichts gespeichert. Tritt in 5 Minuten neu bei.",
+	unavailable = "Der Spielstand konnte nicht geladen werden.\nIn dieser Sitzung wird nichts gespeichert.",
 }
 local ROW_HEIGHT = 26
 local PANEL_WIDTH = 270
@@ -93,13 +100,35 @@ noticeLabel.Position = UDim2.new(0.5, 0, 0, 16)
 noticeLabel.Size = UDim2.fromOffset(440, 40)
 noticeLabel.BackgroundColor3 = PANEL_COLOR
 noticeLabel.BackgroundTransparency = 0.3
-noticeLabel.Visible = false
+noticeLabel.Text = "Spielstand wird geladen"
 
+local saveLabel = createText("SaveStatus", gui)
+saveLabel.AnchorPoint = Vector2.new(0.5, 0)
+saveLabel.Position = UDim2.new(0.5, 0, 0, 62)
+saveLabel.Size = UDim2.fromOffset(520, 48)
+saveLabel.BackgroundColor3 = Color3.fromRGB(130, 40, 30)
+saveLabel.BackgroundTransparency = 0.1
+saveLabel.Visible = false
+
+local hasState = false
 local noticeCount = 0
 
 local function showFillState(label: TextLabel, amount: number, capacity: number)
 	label.Text = `{Format.integer(amount)} / {Format.integer(capacity)}`
 	label.TextColor3 = if amount >= capacity then WARN_COLOR else NORMAL_COLOR
+end
+
+local function showNotice(text: string, seconds: number)
+	noticeCount += 1
+	local current = noticeCount
+	noticeLabel.Text = text
+	noticeLabel.Visible = true
+	task.delay(seconds, function()
+		-- Nur ausblenden, wenn inzwischen kein neuer Hinweis kam
+		if noticeCount == current then
+			noticeLabel.Visible = false
+		end
+	end)
 end
 
 function Hud.show(state: Types.ClientState)
@@ -109,20 +138,21 @@ function Hud.show(state: Types.ClientState)
 	showFillState(sieveValue, state.sieveBuffer, state.sieveCapacity)
 	showFillState(inventoryValue, state.sand, state.inventoryCapacity)
 	bottleneckValue.Text = BOTTLENECK_TEXTS[state.bottleneck]
+	saveLabel.Text = SAVE_TEXTS[state.saveStatus]
+	saveLabel.Visible = state.saveStatus ~= "ok"
+
+	if not hasState then
+		hasState = true
+		noticeLabel.Visible = false
+		if state.offlineGold > 0 then
+			showNotice(`Während du weg warst: +{Format.integer(state.offlineGold)} Gold`, OFFLINE_NOTICE_SECONDS)
+		end
+	end
 end
 
 function Hud.notify(notice: Types.NoticeId, amount: number?)
-	noticeCount += 1
-	local current = noticeCount
 	local text = NOTICE_TEXTS[notice]
-	noticeLabel.Text = if amount then string.format(text, Format.integer(amount)) else text
-	noticeLabel.Visible = true
-	task.delay(NOTICE_SECONDS, function()
-		-- Nur ausblenden, wenn inzwischen kein neuer Hinweis kam
-		if noticeCount == current then
-			noticeLabel.Visible = false
-		end
-	end)
+	showNotice(if amount then string.format(text, Format.integer(amount)) else text, NOTICE_SECONDS)
 end
 
 function Hud.start()

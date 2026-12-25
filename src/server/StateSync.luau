@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local PlayerState = require(script.Parent.PlayerState)
+local SessionService = require(script.Parent.SessionService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Upgrades = require(ReplicatedStorage.Shared.Logic.Upgrades)
 local WorldState = require(script.Parent.WorldState)
@@ -27,6 +28,8 @@ function StateSync.toPlayer(player: Player)
 		goldPerMinute = WorldState.getGoldPerMinute(),
 		bottleneck = WorldState.getBottleneck(),
 		offers = Upgrades.getOffers(world, data),
+		saveStatus = SessionService.getSaveStatus(player),
+		offlineGold = SessionService.getOfflineGold(player),
 	}
 	ReplicatedStorage.Remotes.StateSync:FireClient(player, clientState)
 end

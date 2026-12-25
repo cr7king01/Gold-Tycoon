@@ -6,27 +6,20 @@ local process = require("@lune/process")
 
 local mock = require("./mock")
 
-local server = mock.createRealm(nil)
-local load, moveTo, sent = server.load, mock.moveTo, mock.sent
+local server = mock.createServer()
+local load, moveTo, sent = server.load, mock.moveTo, server.sent
 
 local World = load("shared/Config/World")
 local Balance = load("shared/Config/Balance")
 
 -- Spieler a ist schon da, bevor der Server startet, b kommt später dazu.
 local a, b = mock.createPlayer(World.fields[1]), mock.createPlayer(World.fields[1])
-mock.players.list = { a }
-local main = coroutine.create(function()
-	load("server/Main")
-end)
-local function resume()
-	local ok, err = coroutine.resume(main)
-	assert(ok, err)
-end
-local clientA, clientB = mock.createRealm(a), mock.createRealm(b)
-clientA.load("client/Main")
-resume()
-mock.players.PlayerAdded:Fire(b)
-clientB.load("client/Main")
+table.insert(server.players, a)
+server.start()
+local clientA = server.createClient(a)
+server.join(b)
+local clientB = server.createClient(b)
+mock.advance(0.5)
 
 local prompts = {}
 for _, instance in server.instances do
@@ -53,7 +46,7 @@ end
 local function tick(seconds)
 	for _ = 1, seconds do
 		mock.now += 1
-		resume()
+		mock.run()
 	end
 end
 local function lastNotice()
@@ -87,7 +80,7 @@ end
 check("Inventar ist begrenzt", dataA.sand, 20)
 check("Hinweis Inventar voll", lastNotice().args[1], "inventoryFull")
 table.clear(sent)
-resume()
+mock.run()
 check("Ticks werden nachgeholt", prompts.Field1.ObjectText, `Sandfeld {40 - 21 + 16}/{Balance.fieldCapacity}`)
 check("Zustand geht an beide", #sent, 2)
 
@@ -191,13 +184,13 @@ check("Anlagen-Upgrade gilt für alle", labelsB["sieveSpeed/Title"].Text, "Siebt
 -- Maschine liefert ohne Spieler: 20 Sand ergeben 1 Gold
 world.sieveBuffer, world.gold, world.goldRemainder = 0, 0, 0
 mock.now = math.floor(mock.now)
-resume()
+mock.run()
 world.gold, world.goldRemainder = 0, 0
 tick(20)
 check("Maschine produziert allein", world.gold, 1)
 
 -- Manipulierte Aufrufe
-local remotes = mock.getRemotes(a)
+local remotes = server.createRemotes(a)
 local money = world.money
 for _, bad in { 5, true, {}, "banane", "", 0 / 0 } do
 	mock.now += 0.5
@@ -215,7 +208,7 @@ remotes.RequestPurchase:FireServer("inventory")
 check("Abklingzeit beim Kauf", world.money, afterFirst)
 
 -- Verlassen
-mock.players.PlayerRemoving:Fire(b)
+server.leave(b)
 check("Daten entfernt", PlayerState.get(b), nil)
 trigger("Shop", b)
 tick(1)

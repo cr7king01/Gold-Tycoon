@@ -13,12 +13,24 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local WorldState = {}
 
 local world = State.newWorld()
+local isRunning = false
 local depositedSinceStep = 0
 local inflow = RollingAverage.new(Balance.inflowAverageSeconds)
 local sieved = RollingAverage.new(Balance.inflowAverageSeconds)
 
 function WorldState.get(): Types.WorldData
 	return world
+end
+
+-- Beginnt die Produktion mit geladenen Daten.
+function WorldState.start(data: Types.WorldData)
+	world = data
+	isRunning = true
+end
+
+-- Hält die Produktion an, damit sich beim letzten Speichern nichts mehr ändert.
+function WorldState.stop()
+	isRunning = false
 end
 
 function WorldState.deposit(data: Types.PlayerData): number
@@ -33,6 +45,9 @@ end
 
 -- Einmal pro Sekunde
 function WorldState.step()
+	if not isRunning then
+		return
+	end
 	local report = Production.step(world)
 	RollingAverage.push(inflow, depositedSinceStep + report.machineSand)
 	RollingAverage.push(sieved, report.sievedSand)

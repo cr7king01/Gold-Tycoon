@@ -5,6 +5,7 @@ local process = require("@lune/process")
 type Suite = { [string]: () -> () }
 local suites: { [string]: Suite } = {
 	Resources = require("./Resources.spec") :: Suite,
+	SaveSchema = require("./SaveSchema.spec") :: Suite,
 	Upgrades = require("./Upgrades.spec") :: Suite,
 	Actions = require("./Actions.spec") :: Suite,
 	Production = require("./Production.spec") :: Suite,

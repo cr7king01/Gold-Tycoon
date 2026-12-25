@@ -41,6 +41,11 @@ export type Offer = {
 	price: number?, -- nil: nicht mehr kaufbar
 }
 
+-- ok: wird gespeichert
+-- retrying: letztes Speichern schlug fehl, es wird weiter versucht
+-- locked, unavailable: nicht geladen, in dieser Sitzung wird nichts gespeichert
+export type SaveStatus = "ok" | "retrying" | "locked" | "unavailable"
+
 -- Zustand, den ein Client anzeigen darf
 export type ClientState = {
 	sand: number,
@@ -52,6 +57,8 @@ export type ClientState = {
 	goldPerMinute: number,
 	bottleneck: Bottleneck,
 	offers: { Offer },
+	saveStatus: SaveStatus,
+	offlineGold: number, -- Ertrag seit dem letzten Besuch, nur beim Besitzer über 0
 }
 
 export type NoticeId =

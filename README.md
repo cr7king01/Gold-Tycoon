@@ -4,7 +4,7 @@ Incremental-/Tycoon-Spiel für Roblox, solo oder im Koop bis 4 Spieler. Ein Astr
 
 ## Stand
 
-M4 gebaut, Test in Studio steht aus. Spielbar: Sand sammeln, in die Siebanlage füllen, Gold verkaufen (Taste E), im Menü "Upgrades" vier Upgrades und die Sammelmaschine kaufen. Speichern und Offline-Fortschritt fehlen noch, jeder Neustart beginnt bei null.
+M5 gebaut, Test mit echtem Datenspeicher steht aus. Spielbar: Sand sammeln, in die Siebanlage füllen, Gold verkaufen (Taste E), im Menü "Upgrades" vier Upgrades und die Sammelmaschine kaufen. Der Spielstand wird automatisch gespeichert, Maschine und Sieb arbeiten offline bis zu 8 Stunden mit 20 % Leistung weiter.
 
 ## Einrichtung unter Windows
 
@@ -52,7 +52,7 @@ Repository: https://github.com/cr7king01/Gold-Tycoon
 1. Studio öffnen, neuen Place aus der Vorlage "Baseplate" erstellen.
 2. Im Explorer unter `Workspace` die Objekte `Baseplate` und `SpawnLocation` löschen. Ab M2 baut der Code die Karte.
 3. File > Publish, Namen eintragen, speichern. Das Spiel danach nicht öffentlich freigeben.
-4. Erst für M5 nötig: File > Experience Settings > Security > "Enable Studio Access to API Services" einschalten, Save. Laut Roblox nur für Testversionen, nicht für ein Live-Spiel.
+4. Für das Speichern nötig: File > Experience Settings > Security > "Enable Studio Access to API Services" einschalten, Save. Laut Roblox nur für Testversionen, nicht für ein Live-Spiel.
 5. Maximale Spielerzahl auf 4 setzen: im Creator Dashboard (https://create.roblox.com/dashboard/creations) in den Einstellungen des Place. Die genaue Menübezeichnung ist nicht verifiziert.
 
 ## Start
@@ -74,7 +74,7 @@ Code nur in den Dateien ändern, nicht in Studio. Rojo überschreibt Änderungen
 2. Play oder F7. Es öffnen sich ein Serverfenster und zwei Spielerfenster.
 3. Beenden mit "End Session".
 
-Die Testspieler sind keine echten Konten (nach Forenberichten negative UserIds). Echtes Speichern und Beitreten muss zusätzlich mit zwei Konten im veröffentlichten, nicht öffentlichen Spiel geprüft werden.
+Die Testspieler sind keine echten Konten (nach Forenberichten negative UserIds). Studio speichert in eigene Datenspeicher mit der Endung `_Studio`, getrennt vom veröffentlichten Spiel. Echtes Speichern und Beitreten muss zusätzlich mit zwei Konten im veröffentlichten, nicht öffentlichen Spiel geprüft werden.
 
 ### Automatische Tests
 Im Projektordner, Studio wird nicht gebraucht:
@@ -85,13 +85,17 @@ Server- und Client-Code in einer nachgebauten Roblox-Umgebung:
 ```powershell
 lune run tests/server
 ```
+Speichern, Laden und Sitzungsende:
+```powershell
+lune run tests/session
+```
 Balancing-Simulation für 1 und 4 Spieler:
 ```powershell
 lune run tests/simulate
 ```
 Aussehen, Bedienung und echtes Netzwerk deckt das nicht ab, das muss in Studio getestet werden.
 
-Alle drei enden mit Fehlercode 1, wenn etwas nicht stimmt.
+Alle vier enden mit Fehlercode 1, wenn etwas nicht stimmt.
 
 Typprüfung (einmalig vorher `lune setup` ausführen):
 ```powershell

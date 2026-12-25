@@ -1,6 +1,6 @@
 # Projektkontext
 
-Stand: M4 gebaut, wartet auf Studio-Test und Freigabe. Module mit (Mx) existieren noch nicht.
+Stand: M5 gebaut, wartet auf Studio-Test und Freigabe.
 
 ## Geplante Struktur
 
@@ -9,6 +9,7 @@ default.project.json   Rojo-Zuordnung Dateien -> Studio
 rokit.toml             feste Werkzeugversionen
 src/shared             -> ReplicatedStorage.Shared
   Config/Balance       alle Balancing-Werte
+  Config/Save          Zeiten und Namen fürs Speichern
   Config/World         Positionen und Maße der Karte
   Types                gemeinsame Typen
   Logic/Resources      zentrales Hinzufügen/Abziehen mit Grenzen
@@ -20,11 +21,11 @@ src/shared             -> ReplicatedStorage.Shared
   Logic/Format         Zahlen für die Anzeige
   Logic/State          Anfangszustand
   Logic/Offline        Offline-Ertrag, max. 8 h
-  Logic/SaveSchema     Prüfung, Migrationen (M5)
+  Logic/SaveSchema     Prüfung, Migrationen, Sperre (reine Funktionen für UpdateAsync)
 src/server             -> ServerScriptService.Server
   Main.server          Startreihenfolge und Tick
   MapBuilder           baut die Karte aus Parts
-  SessionService       Weltbesitzer, Sitzungsende (M5)
+  SessionService       Weltbesitzer, Laden, automatisches Speichern, Sitzungsende
   WorldState           einziger Besitzer der gemeinsamen Daten
   StateSync            schickt den Anzeige-Zustand an die Clients
   Interaction          prüft jede Taste: Figur, Reichweite, Abklingzeit
@@ -32,10 +33,10 @@ src/server             -> ServerScriptService.Server
   FieldService         Sandfelder und Sammeln
   StationService       Siebanlage und Verkaufsstelle
   PurchaseService      Käufe von Upgrades und Maschine
-  SaveService          DataStore, Sperre, Wiederholung (M5)
+  SaveService          DataStore, Sperre, Wiederholung
 src/client             -> StarterPlayerScripts.Client
   Main.client, Hud, Shop
-tests                  Lune: run (Logik), server (Server und Client mit Attrappe aus mock), simulate (Balancing)
+tests                  Lune: run (Logik), server (Server und Client mit Attrappe aus mock), session (Speichern), simulate (Balancing)
 ```
 
 Server-Module werden bei wachsendem Umfang ergänzt; neue Anlagen kommen als weitere Schritte in `Production`.
@@ -70,7 +71,7 @@ Remotes sind in `default.project.json` angelegt. Gekauft werden kann von überal
 
 ## Speicherschema v1
 
-Zwei DataStores, eigene Namen für Studio-Tests. Schlüssel ist jeweils die UserId.
+DataStores `World` und `Player`, in Studio `World_Studio` und `Player_Studio`. Schlüssel ist jeweils die UserId.
 
 ```
 Welt:    { schemaVersion, savedAt, lock = { sessionId, expiresAt }?,
@@ -82,7 +83,12 @@ Spieler: { schemaVersion, savedAt, lock = { sessionId, expiresAt }?,
 
 - Laden und Sperre setzen in einem `UpdateAsync`. Fremde, nicht abgelaufene Sperre: nicht laden.
 - Jedes Speichern prüft die eigene Sperre und verlängert sie. Beim Verlassen wird sie gelöst.
-- Neuere Schema-Version als der Server kennt: nicht laden, nicht speichern.
+- Beschädigt oder neuere Schema-Version: nicht laden, nicht speichern.
+- Lässt sich die Welt nicht laden, wird in der Sitzung gar nichts geladen oder gespeichert. Das HUD zeigt eine Warnung.
+- Gespeichert wird alle 60 s, nach Käufen frühestens nach 10 s, beim Verlassen und in `BindToClose`. Die Sperre gilt 300 s ab dem letzten Speichern.
+- Letztes Speichern mit 4 Wiederholungen (15 s). Automatisches Speichern versucht es einmal pro Durchlauf.
+- Verlorene Sperre: Der Server schreibt nicht mehr und schickt die Betroffenen weg.
+- Schemaänderung: `SaveSchema.VERSION` erhöhen und Migration eintragen.
 
 ## Balancing (Stand M1)
 
@@ -101,7 +107,8 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 
 ## Bekannte Probleme
 
-- Welt und Spieler liegen in zwei Schlüsseln und sind nicht gemeinsam atomar speicherbar. Nach einem Serverabsturz kann ein persönliches Upgrade ohne Abbuchung (oder umgekehrt) übrig bleiben. Gegenmaßnahme: nach persönlichem Kauf beide zeitnah speichern.
+- Welt und Spieler liegen in zwei Schlüsseln und sind nicht gemeinsam atomar speicherbar. Nach einem Serverabsturz kann ein persönliches Upgrade ohne Abbuchung (oder umgekehrt) übrig bleiben. Gegenmaßnahme: nach Käufen beide zeitnah speichern.
+- Nach einem Serverabsturz ist der Spielstand bis zu 5 Minuten gesperrt und höchstens der Fortschritt seit dem letzten Speichern verloren.
 - Wer solo immer nur das Günstigste kauft, bekommt die Maschine erst nach 18 bis 24 Minuten. Mit Kostenfaktoren bis 1,35 wurde keine Lösung gefunden.
 - Kaufen 4 Spieler ohne Blick auf den Engpass, verdienen sie in 30 Minuten weniger als einer allein: Persönliche Upgrades werden viermal aus der gemeinsamen Kasse bezahlt.
 - 8 h offline mit einer Maschine bringen trotz Drosselung 288 Gold = 5760 Geld, also 15 Maschinenpreise.
@@ -115,4 +122,4 @@ Laufwege stammen aus `Config/World`. Wer Positionen ändert, muss die Simulation
 
 ## Nächster Schritt
 
-Studio-Test und Freigabe M4, danach M5: Speicherung, Offline-Fortschritt, Sitzungsende beim Gehen des Besitzers.
+Test mit echtem Datenspeicher und Freigabe M5, danach M6: Test mit 2 echten Konten, Fehlerbehebung.
